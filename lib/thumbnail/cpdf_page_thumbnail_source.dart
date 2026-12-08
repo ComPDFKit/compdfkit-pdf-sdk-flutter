@@ -55,7 +55,7 @@ class CPDFPageThumbnailSource {
   /// Returns a short description without touching the file system.
   String describeSync() {
     if (_filePath != null) {
-      return 'file(${_fileName(_filePath!)})';
+      return 'file(${_fileName(_filePath)})';
     }
     return 'document(${identityHashCode(_document)})';
   }
@@ -63,7 +63,7 @@ class CPDFPageThumbnailSource {
   /// Returns a short description for debug logs.
   Future<String> describe() async {
     if (_filePath != null) {
-      return _describeFile(_filePath!);
+      return _describeFile(_filePath);
     }
     final documentPath = await _getDocumentPath();
     if (documentPath != null && documentPath.isNotEmpty) {
@@ -75,7 +75,7 @@ class CPDFPageThumbnailSource {
   /// Returns a stable scope for cache key generation.
   Future<String> resolveScope() async {
     if (_filePath != null) {
-      return _fileScope(_filePath!, password: password);
+      return _fileScope(_filePath, password: password);
     }
     final documentPath = await _getDocumentPath();
     if (documentPath != null && documentPath.isNotEmpty) {
@@ -145,13 +145,13 @@ class CPDFPageThumbnailSource {
   }
 
   static String _hash(String value) {
-    const int offsetBasis = 0xcbf29ce484222325;
-    const int prime = 0x00000100000001b3;
-    const int mask = 0xFFFFFFFFFFFFFFFF;
+    final offsetBasis = BigInt.parse('cbf29ce484222325', radix: 16);
+    final prime = BigInt.parse('00000100000001b3', radix: 16);
+    final mask = BigInt.parse('ffffffffffffffff', radix: 16);
 
-    int hash = offsetBasis;
+    var hash = offsetBasis;
     for (final unit in value.codeUnits) {
-      hash ^= unit;
+      hash ^= BigInt.from(unit);
       hash = (hash * prime) & mask;
     }
     return hash.toRadixString(16).padLeft(16, '0');

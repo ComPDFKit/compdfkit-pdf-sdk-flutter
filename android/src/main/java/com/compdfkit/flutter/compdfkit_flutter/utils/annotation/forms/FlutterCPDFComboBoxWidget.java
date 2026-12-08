@@ -22,9 +22,13 @@ import java.util.HashMap;
 
 public class FlutterCPDFComboBoxWidget extends FlutterCPDFBaseWidget {
   @Override
+  protected WidgetType widgetType() {
+    return WidgetType.Widget_ComboBox;
+  }
+
+  @Override
   public void covert(CPDFWidget widget, HashMap<String, Object> map) {
     CPDFComboboxWidget comboBoxWidget = (CPDFComboboxWidget) widget;
-    map.put("type", "comboBox");
     ArrayList<HashMap<String, String>> options = new ArrayList<>();
     CPDFWidgetItem[] items = comboBoxWidget.getOptions();
     if (items != null && items.length > 0){
@@ -39,6 +43,9 @@ public class FlutterCPDFComboBoxWidget extends FlutterCPDFBaseWidget {
     int[] selectedIndexes = comboBoxWidget.getSelectedIndexes();
     int index = (selectedIndexes != null && selectedIndexes.length > 0) ? selectedIndexes[0] : 0;
     map.put("selectItemAtIndex", index);
+    map.put("isSelectionKnown", selectedIndexes != null && selectedIndexes.length > 0
+        && index >= 0 && items != null && index < items.length);
+    map.put("isValueKnown", map.get("isSelectionKnown"));
 
     map.put("fontColor", CAppUtils.toHexColor(comboBoxWidget.getFontColor()));
     map.put("fontSize", comboBoxWidget.getFontSize());
@@ -75,11 +82,13 @@ public class FlutterCPDFComboBoxWidget extends FlutterCPDFBaseWidget {
         HashMap<String, String> option = options.get(i);
         String text = option.get("text");
         String value = option.get("value");
-        optionItems[i] = new CPDFWidgetItem(text, value);
+        optionItems[i] = new CPDFWidgetItem(value, text);
       }
     }
     int selectItemAtIndex = (int) annotMap.get("selectItemAtIndex");
-    comboBoxWidget.setOptionItems(optionItems);
+    if (!sameOptions(comboBoxWidget.getOptions(), optionItems)) {
+      comboBoxWidget.setOptionItems(optionItems);
+    }
     comboBoxWidget.setSelectedIndexes(new int[]{selectItemAtIndex});
   }
 

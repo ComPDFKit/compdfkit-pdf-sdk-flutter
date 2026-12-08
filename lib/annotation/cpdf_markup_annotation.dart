@@ -30,6 +30,14 @@ import 'package:compdfkit_flutter/util/extension/cpdf_color_extension.dart';
 class CPDFMarkupAnnotation extends CPDFAnnotation {
   final String markedText;
 
+  /// Ordered groups of four (x,y) points, or null when geometry is unavailable.
+  /// Web document snapshots use visible-page top-left coordinates, in order
+  /// top-left, top-right, bottom-left, bottom-right for rectangular highlights.
+  /// Native legacy snapshots currently omit this field; do not infer quads
+  /// from the outer rectangle. Mutating this detached data does not edit a PDF.
+  /// **Since:** 3.3.0
+  List<List<double>>? quadPoints;
+
   Color color;
 
   double alpha;
@@ -41,12 +49,14 @@ class CPDFMarkupAnnotation extends CPDFAnnotation {
     super.content,
     super.uuid = '',
     super.createDate,
+    super.modifyDate,
     super.markState,
     super.reviewState,
     required super.rect,
     required this.markedText,
     required this.color,
     this.alpha = 255,
+    this.quadPoints,
   });
 
   factory CPDFMarkupAnnotation.fromJson(Map<String, dynamic> json) {
@@ -58,10 +68,14 @@ class CPDFMarkupAnnotation extends CPDFAnnotation {
       content: common.content,
       uuid: common.uuid,
       createDate: common.createDate,
+      modifyDate: common.modifyDate,
       markState: common.markState,
       reviewState: common.reviewState,
       rect: common.rect,
       markedText: json['markedText'] ?? '',
+      quadPoints: (json['quadPoints'] as List?)
+          ?.map((p) => (p as List).map((v) => (v as num).toDouble()).toList())
+          .toList(),
       color: HexColor.fromHex(json['color'] ?? '#000000'),
       alpha: (json['alpha'] as num?)?.toDouble() ?? 255.0,
     );
@@ -74,6 +88,8 @@ class CPDFMarkupAnnotation extends CPDFAnnotation {
       'markedText': markedText,
       'color': color.toHex(),
       'alpha': alpha,
+      if (quadPoints != null)
+        'quadPoints': quadPoints!.map((p) => List<double>.of(p)).toList(),
     };
   }
 }

@@ -113,7 +113,7 @@ class _BookmarkOperationsPageState
   Future<void> _openBookmarkList(CPDFReaderWidgetController controller) async {
     final currentPageIndex = await controller.getCurrentPageIndex();
     if (!mounted) return;
-    
+
     final pageIndex = await Navigator.push<int>(
       context,
       MaterialPageRoute(

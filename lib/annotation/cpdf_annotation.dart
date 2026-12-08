@@ -22,7 +22,7 @@ import 'package:compdfkit_flutter/util/cpdf_rectf.dart';
 /// - [title]: The annotation title/subject.
 /// - [page]: The page index where the annotation is located.
 /// - [content]: The annotation content.
-/// - [uuid]: The unique identifier of this annotation.
+/// - [uuid]: The backend handle of this annotation in the current document.
 /// - [createDate]: The creation time, if available.
 /// - [markState]: The annotation mark state.
 /// - [reviewState]: The annotation review state.
@@ -45,9 +45,22 @@ class CPDFAnnotation {
 
   String content;
 
+  /// Backend identity for current-document operations. Native backends return
+  /// session-local handles; Web names can repeat after XFDF import. This value
+  /// is not a portable identity across document reopen or platform exchange.
   final String uuid;
 
+  /// SDK-reported creation time; null when unavailable.
+  /// The current iOS SDK dependency has no public creation-time getter; on iOS,
+  /// this field retains the legacy modification-time fallback for 3.2.1
+  /// compatibility. Prefer [modifyDate] when reading modification timestamps.
   final DateTime? createDate;
+
+  /// SDK-reported last modification time, independent of [createDate].
+  /// Null when the backend does not expose a reliable modification timestamp.
+  /// Browser Web 2.9.4 does not report this timestamp through its public snapshot.
+  /// **Since:** 3.3.0
+  final DateTime? modifyDate;
 
   final CPDFAnnotationMarkState markState;
 
@@ -62,6 +75,7 @@ class CPDFAnnotation {
     this.content = "",
     required this.uuid,
     this.createDate,
+    this.modifyDate,
     this.markState = CPDFAnnotationMarkState.unmarked,
     this.reviewState = CPDFAnnotationReviewState.none,
     required this.rect,
@@ -76,6 +90,9 @@ class CPDFAnnotation {
       uuid: json['uuid'] ?? '',
       createDate: json['createDate'] != null
           ? DateTime.fromMillisecondsSinceEpoch(json['createDate'])
+          : null,
+      modifyDate: json['modifyDate'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(json['modifyDate'])
           : null,
       markState:
           CPDFAnnotationMarkState.fromString(json['markState'] as String?),
@@ -92,6 +109,7 @@ class CPDFAnnotation {
         'content': content,
         'uuid': uuid,
         'createDate': createDate?.millisecondsSinceEpoch,
+        'modifyDate': modifyDate?.millisecondsSinceEpoch,
         'markState': markState.name,
         'reviewState': reviewState.name,
         'rect': rect.toJson()

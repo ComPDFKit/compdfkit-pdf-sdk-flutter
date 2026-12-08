@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xfdf xmlns="http://ns.adobe.com/xfdf/" xml:space="preserve">
+    <annots>
+        <text page="0" color="#FF0000" date="D:20261014061749+08&apos;00&apos;" flags="print" name="7PQA2ZG6885630312427EE171D6V55D3" rect="100,718,124,742" creationdate="D:20261014061749+08&apos;00&apos;" opacity="1.000000">
+            <contents>M2 reviewed note</contents>
+        </text>
+        <text page="0" date="D:20261014061749+08&apos;00&apos;" flags="print,nozoom,norotate" name="compdfkit-flutter-reply:8e316fbf-d24c-4d63-9ba9-19ef360d13d4" rect="100,718,124,742" title="Reviewer" creationdate="D:20261014061749+08&apos;00&apos;" inreplyto="7PQA2ZG6885630312427EE171D6V55D3">
+            <contents>Plain comment retained</contents>
+        </text>
+        <text page="0" date="D:20261014061749+08&apos;00" flags="hidden,print,nozoom,norotate" name="1S68M9FL77J3F0PHU7HZJ21Z61XB08WT" rect="100,718,124,742" title="" creationdate="D:20261014061749+08&apos;00" state="Cancelled" statemodel="Review" inreplyto="7PQA2ZG6885630312427EE171D6V55D3"/>
+    </annots>
+    <f href=""/>
+    <ids/>
+</xfdf>

@@ -96,11 +96,11 @@ abstract class ExampleBaseState<T extends ExampleBase> extends State<T> {
       onIOSClickBackPressed: onIOSClickBackPressed,
       appBarActions: _buildAppBarActions,
       onCustomToolbarItemTappedCallback: onCustomToolbarItemTapped,
-        onSearchBackButtonTappedCallback: onSearchBackButtonTapped,
-        onAnnotationStyleDialogDismissedCallback:
+      onSearchBackButtonTappedCallback: onSearchBackButtonTapped,
+      onAnnotationStyleDialogDismissedCallback:
           onAnnotationStyleDialogDismissed,
-        onFormStyleDialogDismissedCallback: onFormStyleDialogDismissed,
-        onContentEditorStyleDialogDismissedCallback:
+      onFormStyleDialogDismissedCallback: onFormStyleDialogDismissed,
+      onContentEditorStyleDialogDismissedCallback:
           onContentEditorStyleDialogDismissed,
       onAnnotationCreationPreparedCallback: onAnnotationCreationPrepared,
       onCustomContextMenuItemTappedCallback: onCustomContextMenuItemTapped,

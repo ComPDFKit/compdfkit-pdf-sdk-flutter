@@ -24,10 +24,15 @@ import java.util.HashMap;
 public class FlutterCPDFCheckBoxWidget extends FlutterCPDFBaseWidget {
 
     @Override
+    protected WidgetType widgetType() {
+        return WidgetType.Widget_CheckBox;
+    }
+
+    @Override
     public void covert(CPDFWidget widget, HashMap<String, Object> map) {
         CPDFCheckboxWidget checkboxWidget = (CPDFCheckboxWidget) widget;
-        map.put("type", "checkBox");
         map.put("isChecked", checkboxWidget.isChecked());
+    map.put("isValueKnown", true);
         map.put("checkStyle", CPDFEnumConvertUtil.checkStyleToString(checkboxWidget.getCheckStyle()));
         map.put("checkColor", CAppUtils.toHexColor(checkboxWidget.getColor()));
     }

@@ -87,6 +87,34 @@ public final class DocumentPageOps {
         return result;
     }
 
+    /** Returns unrotated effective crop bounds and clockwise page rotation. */
+    public static Map<String, Object> getPageCoordinateSpace(CPDFDocumentContext context, int index) {
+        CPDFDocument document = context.requireDocument();
+        if (index < 0 || index >= document.getPageCount()) {
+            throw new IllegalArgumentException("Page index is out of range.");
+        }
+        CPDFPage page = document.pageAtIndex(index);
+        RectF crop = page.getBoundsForBox(CPDFPage.PDFDisplayBox.PDFDisplayCropBox);
+        RectF media = page.getBoundsForBox(CPDFPage.PDFDisplayBox.PDFDisplayMediaBox);
+        if (media == null) {
+            throw new IllegalArgumentException("Page crop bounds are unavailable.");
+        }
+        // SDK 2.6.9 returns an empty box when /CropBox is absent.
+        // PDF pages inherit MediaBox as their default visible bounds.
+        if (crop == null || Math.abs(crop.width()) == 0 || Math.abs(crop.height()) == 0) {
+            crop = media;
+        }
+        double left = Math.max(Math.min(crop.left, crop.right), Math.min(media.left, media.right));
+        double right = Math.min(Math.max(crop.left, crop.right), Math.max(media.left, media.right));
+        double bottom = Math.max(Math.min(crop.top, crop.bottom), Math.min(media.top, media.bottom));
+        double top = Math.min(Math.max(crop.top, crop.bottom), Math.max(media.top, media.bottom));
+        Map<String, Object> result = new java.util.HashMap<>();
+        result.put("left", left); result.put("bottom", bottom);
+        result.put("width", right - left); result.put("height", top - bottom);
+        result.put("rotation", page.getRotation());
+        return result;
+    }
+
     public static Map<String, Float> getPageSize(@NonNull CPDFDocumentContext context,
             int pageIndex) {
         RectF rectF = context.requireDocument().getPageSize(pageIndex);

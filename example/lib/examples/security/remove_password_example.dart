@@ -65,14 +65,13 @@ class _RemovePasswordPageState extends ExampleBaseState<_RemovePasswordPage> {
 
   @override
   CPDFConfiguration get configuration => CPDFConfiguration(
-        annotationsConfig: CPDFAnnotationsConfig(
-          annotationAuthor: PreferencesService.documentAuthor,
-        ),
-        readerViewConfig: CPDFReaderViewConfig(
-          linkHighlight: PreferencesService.highlightLink,
-          formFieldHighlight: PreferencesService.highlightForm,
-        )
-      );
+      annotationsConfig: CPDFAnnotationsConfig(
+        annotationAuthor: PreferencesService.documentAuthor,
+      ),
+      readerViewConfig: CPDFReaderViewConfig(
+        linkHighlight: PreferencesService.highlightLink,
+        formFieldHighlight: PreferencesService.highlightForm,
+      ));
 
   @override
   List<String> get menuActions => _menuActions;

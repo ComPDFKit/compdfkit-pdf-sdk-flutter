@@ -11,6 +11,8 @@ import 'package:compdfkit_flutter/annotation/cpdf_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_annotation_reply.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_annotation_state.dart';
 import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
+import 'package:compdfkit_flutter/platform/cpdf_native_reader_backend.dart';
+import 'package:compdfkit_flutter/document/cpdf_document_session.dart';
 import 'package:compdfkit_flutter_example/utils/file_util.dart';
 import 'package:flutter/material.dart';
 
@@ -188,6 +190,9 @@ class _AnnotationReplyThreadSheetState
   final TextEditingController _composerController = TextEditingController();
   final FocusNode _composerFocusNode = FocusNode();
 
+  // Bind the thread to the generation that supplied its annotation.
+  // The owning page, not this sheet, closes the borrowed reader.
+  late final CPDFDocumentSession _businessSession;
   late CPDFAnnotationMarkState _annotationMarkState;
   late CPDFAnnotationReviewState _annotationReviewState;
 
@@ -198,6 +203,8 @@ class _AnnotationReplyThreadSheetState
   @override
   void initState() {
     super.initState();
+    _businessSession =
+        CPDFNativeReaderBackend(widget.controller).documentSession;
     _annotationMarkState = widget.annotation.markState;
     _annotationReviewState = widget.annotation.reviewState;
     _composerController.addListener(_handleComposerChanged);
@@ -336,27 +343,39 @@ class _AnnotationReplyThreadSheetState
     }
   }
 
+  Future<CPDFDocumentAnnotation> _findParentHandle(
+      CPDFDocumentAnnotationManager annotations) async {
+    final entries = await annotations.getPage(widget.annotation.page);
+    final matches = entries
+        .where((entry) => entry.annotation.uuid == widget.annotation.uuid)
+        .toList();
+    if (matches.length != 1) {
+      throw StateError('The annotation no longer has a unique session handle.');
+    }
+    return matches.single;
+  }
+
   Future<void> _setAnnotationMarkState() async {
     final state = await _pickMarkState(title: 'Mark');
     if (state == null) {
       return;
     }
 
-    // Calls CPDFDocument.setAnnotationMarkState with the parent annotation as
-    // the target.
     final result = await _runSilently(
-      'setAnnotationMarkState',
-      () => widget.controller.document.setAnnotationMarkState(
-        widget.annotation,
-        state,
-      ),
+      'setMarkState',
+      () async {
+        final annotations = _businessSession.annotations;
+        return annotations.setMarkState(
+            await _findParentHandle(annotations), state);
+      },
+      reportError: true,
     );
 
-    if (result == true) {
+    if (result == state) {
       await _reloadAfterAction();
     }
-    if (mounted && result == true) {
-      setState(() => _annotationMarkState = state);
+    if (mounted && result == state) {
+      setState(() => _annotationMarkState = result!);
     }
   }
 
@@ -366,21 +385,23 @@ class _AnnotationReplyThreadSheetState
       return;
     }
 
-    // Calls CPDFDocument.setAnnotationReviewState with the parent annotation as
-    // the target.
+    // Query a session-issued handle before changing the parent review state.
+    // The shared manager checks document permission and reads the SDK result.
     final result = await _runSilently(
-      'setAnnotationReviewState',
-      () => widget.controller.document.setAnnotationReviewState(
-        widget.annotation,
-        state,
-      ),
+      'setReviewState',
+      () async {
+        final annotations = _businessSession.annotations;
+        return annotations.setReviewState(
+            await _findParentHandle(annotations), state);
+      },
+      reportError: true,
     );
 
-    if (result == true) {
+    if (result == state) {
       await _reloadAfterAction();
     }
-    if (mounted && result == true) {
-      setState(() => _annotationReviewState = state);
+    if (mounted && result == state) {
+      setState(() => _annotationReviewState = result!);
     }
   }
 
@@ -432,13 +453,18 @@ class _AnnotationReplyThreadSheetState
 
   Future<T?> _runSilently<T>(
     String action,
-    Future<T> Function() operation,
-  ) async {
+    Future<T> Function() operation, {
+    bool reportError = false,
+  }) async {
     try {
       return await operation();
     } catch (e, stackTrace) {
       debugPrint('$action failed: $e');
       debugPrintStack(stackTrace: stackTrace);
+      if (reportError && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$action failed: $e')));
+      }
       return null;
     }
   }
@@ -531,7 +557,9 @@ class _AnnotationReplyThreadSheetState
   Future<CPDFAnnotationReviewState?> _pickReviewState({required String title}) {
     return _pickState<CPDFAnnotationReviewState>(
       title: title,
-      values: CPDFAnnotationReviewState.values,
+      values: CPDFAnnotationReviewState.values
+          .where((state) => state != CPDFAnnotationReviewState.error)
+          .toList(),
       label: (state) => state.name,
     );
   }

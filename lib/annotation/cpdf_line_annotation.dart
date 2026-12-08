@@ -33,14 +33,39 @@ import '../util/cpdf_rectf.dart';
 ///
 /// {@category annotations}
 class CPDFLineAnnotation extends CPDFAnnotation {
+  /// Line width in unscaled page units.
   double borderWidth;
+
+  /// Line stroke RGB color; [borderAlpha] carries its opacity separately.
   Color borderColor;
+
+  /// Backend-reported annotation/stroke opacity on the 0–255 scale.
   double borderAlpha;
+
+  /// Interior RGB color used by filled line endings.
   Color fillColor;
+
+  /// Backend-reported fill parameter on the 0–255 scale.
+  /// Native snapshots retain the SDK's separate fill parameter. Web 2.9.4
+  /// standard-line snapshots use annotation opacity when XFDF reports an
+  /// interior color, because serialization omits a separate fill-opacity value.
+  /// This parameter alone does not guarantee the final PDF appearance opacity.
   double fillAlpha;
+
+  /// Line ending at the first ordered endpoint in [points].
   CPDFLineType lineHeadType;
+
+  /// Line ending at the second ordered endpoint in [points].
   CPDFLineType lineTailType;
+
+  /// Native dash-gap parameter in page units. Web 2.9.4 typed line snapshots
+  /// currently support solid lines only and report zero here.
   double dashGap;
+
+  /// Ordered line endpoint pairs in backend-reported page coordinates.
+  /// Shared document-session and Web snapshots use the rotated visible
+  /// CropBox's top-left origin. Legacy Native document APIs retain unrotated
+  /// PDF SDK coordinates. Values are page units without browser scroll offsets.
   List<List<double>>? points;
 
   CPDFLineAnnotation({
@@ -50,6 +75,7 @@ class CPDFLineAnnotation extends CPDFAnnotation {
     super.content,
     required super.uuid,
     super.createDate,
+    super.modifyDate,
     super.markState,
     super.reviewState,
     super.rect = const CPDFRectF.isEmpty(),
@@ -73,6 +99,7 @@ class CPDFLineAnnotation extends CPDFAnnotation {
       content: common.content,
       uuid: common.uuid,
       createDate: common.createDate,
+      modifyDate: common.modifyDate,
       markState: common.markState,
       reviewState: common.reviewState,
       rect: common.rect,

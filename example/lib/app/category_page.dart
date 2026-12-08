@@ -7,8 +7,9 @@
 
 import 'package:flutter/material.dart';
 
-import '../examples/registry.dart';
-import '../utils/platform_capability.dart';
+import '../examples/shared/category_info.dart';
+import '../examples/shared/example_item.dart';
+import '../examples/shared/example_route_type.dart';
 import '../widgets/app_toolbar.dart';
 
 /// Category Page
@@ -50,10 +51,12 @@ class CategoryPage extends StatelessWidget {
                     if (index == 0) {
                       final textTheme = Theme.of(context).textTheme;
                       final colorScheme = Theme.of(context).colorScheme;
-                      return Text(
-                        'Examples',
-                        style: textTheme.labelMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                      return _CategoryContentWidth(
+                        child: Text(
+                          'Examples',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       );
                     }
@@ -61,26 +64,27 @@ class CategoryPage extends StatelessWidget {
                     final supportsPlatform =
                         example.supportedPlatforms == null ||
                             example.supportedPlatforms!.contains(platform);
-                    final isEnabled =
-                        PlatformCapability.supportsExampleCatalog &&
-                            supportsPlatform;
-                    return _ExampleTile(
-                      category: category,
-                      example: example,
-                      index: index - 1,
-                      isEnabled: isEnabled,
-                      onTap: () {
-                        if (example.routeType == ExampleRouteType.pageBuilder) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: example.pageBuilder!,
-                            ),
-                          );
-                        } else {
-                          example.modalCallback!(context);
-                        }
-                      },
+                    final isEnabled = supportsPlatform;
+                    return _CategoryContentWidth(
+                      child: _ExampleTile(
+                        category: category,
+                        example: example,
+                        index: index - 1,
+                        isEnabled: isEnabled,
+                        onTap: () {
+                          if (example.routeType ==
+                              ExampleRouteType.pageBuilder) {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: example.pageBuilder!,
+                              ),
+                            );
+                          } else {
+                            example.modalCallback!(context);
+                          }
+                        },
+                      ),
                     );
                   },
                 ),
@@ -88,6 +92,23 @@ class CategoryPage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CategoryContentWidth extends StatelessWidget {
+  const _CategoryContentWidth({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1100),
+        child: SizedBox(width: double.infinity, child: child),
       ),
     );
   }
@@ -187,7 +208,7 @@ class _ExampleTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(
-          PlatformCapability.isWeb ? 'Mobile only' : 'Unsupported',
+          'Unsupported',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),

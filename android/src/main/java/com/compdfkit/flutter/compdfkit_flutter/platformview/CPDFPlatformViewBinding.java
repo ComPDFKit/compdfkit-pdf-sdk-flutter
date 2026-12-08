@@ -28,12 +28,17 @@ import java.util.Map;
 
 final class CPDFPlatformViewBinding {
 
+    // NOTE: compdfkit-tools:3.2.1 internals (CInkCtrlView, CScreenShotContextMenuView,
+    // CLinkAnnotAttachHelper, CPDFtextAnnotAttachHelper) still look up the host Fragment via
+    // findFragmentByTag("documentFragment"). Do not change this tag until upgrading to a tools
+    // version that uses CPDFInstanceContext.
     private static final String FRAGMENT_TAG = "documentFragment";
 
     private final Context context;
     private final FragmentContainerView fragmentContainerView;
 
     private CPDFDocumentFragment documentFragment;
+    private boolean isFragmentAttached = false;
 
     private CPDFPlatformViewBinding(@NonNull Context context,
             @NonNull FragmentContainerView fragmentContainerView,
@@ -49,7 +54,9 @@ final class CPDFPlatformViewBinding {
         containerView.setId(View.generateViewId());
         CPDFDocumentFragment documentFragment = CPDFDocumentFragment.newInstance(
                 createFragmentArguments(creationParams));
-        CPDFPlatformViewBinding binding = new CPDFPlatformViewBinding(context, containerView,
+        CPDFPlatformViewBinding binding = new CPDFPlatformViewBinding(
+                context,
+                containerView,
                 documentFragment);
         binding.bindAttachListener();
         return binding;
@@ -84,49 +91,64 @@ final class CPDFPlatformViewBinding {
     }
 
     private void attachFragment() {
-        Log.e(CPDFPlatformView.LOG_TAG,
-                "CPDFPlatformViewBinding: attached CPDFDocumentFragment to window");
-        if (documentFragment == null) {
+        if (documentFragment == null || isFragmentAttached) {
             return;
         }
         FragmentActivity fragmentActivity = getFragmentActivity(context);
         if (fragmentActivity == null) {
             throw new RuntimeException("Please use FlutterFragmentActivity to host MainActivity");
         }
-        if (fragmentActivity.isFinishing() || fragmentActivity.isDestroyed()) {
+        if (fragmentActivity.isFinishing() || fragmentActivity.isDestroyed()
+                || fragmentActivity.getSupportFragmentManager().isDestroyed()) {
             return;
         }
-        fragmentActivity.getSupportFragmentManager()
-                .beginTransaction()
-                .add(fragmentContainerView.getId(), documentFragment, FRAGMENT_TAG)
-                .setReorderingAllowed(true)
-                .commitAllowingStateLoss();
+        // Guard against duplicate attachment with isFragmentAttached; fall back to async
+        // commitAllowingStateLoss when invoked inside a nested fragment transaction.
+        try {
+            fragmentActivity.getSupportFragmentManager()
+                    .beginTransaction()
+                    .add(fragmentContainerView.getId(), documentFragment, FRAGMENT_TAG)
+                    .setReorderingAllowed(true)
+                    .commitNowAllowingStateLoss();
+        } catch (IllegalStateException e) {
+            fragmentActivity.getSupportFragmentManager()
+                    .beginTransaction()
+                    .add(fragmentContainerView.getId(), documentFragment, FRAGMENT_TAG)
+                    .setReorderingAllowed(true)
+                    .commitAllowingStateLoss();
+        }
+        isFragmentAttached = true;
     }
 
     private void detachFragment() {
-        Log.e(CPDFPlatformView.LOG_TAG,
-                "CPDFPlatformViewBinding: detached CPDFDocumentFragment from window");
-        if (documentFragment == null) {
+        if (documentFragment == null || !isFragmentAttached) {
+            documentFragment = null;
             return;
         }
         FragmentActivity fragmentActivity = getFragmentActivity(context);
         if (fragmentActivity == null || fragmentContainerView == null) {
+            documentFragment = null;
+            isFragmentAttached = false;
             return;
         }
+        final CPDFDocumentFragment fragmentToRemove = documentFragment;
+        documentFragment = null;
+        isFragmentAttached = false;
         fragmentContainerView.post(() -> {
-            if (fragmentActivity.isFinishing() || fragmentActivity.isDestroyed()) {
+            if (fragmentActivity.isFinishing() || fragmentActivity.isDestroyed()
+                    || fragmentActivity.getSupportFragmentManager().isDestroyed()) {
                 return;
             }
             try {
-                fragmentActivity.getSupportFragmentManager()
-                        .beginTransaction()
-                        .remove(documentFragment)
-                        .setReorderingAllowed(true)
-                        .commitAllowingStateLoss();
+                if (fragmentToRemove.isAdded()) {
+                    fragmentActivity.getSupportFragmentManager()
+                            .beginTransaction()
+                            .remove(fragmentToRemove)
+                            .setReorderingAllowed(true)
+                            .commitAllowingStateLoss();
+                }
             } catch (Exception e) {
                 Log.e(CPDFPlatformView.LOG_TAG, "Error removing CPDFDocumentFragment", e);
-            } finally {
-                documentFragment = null;
             }
         });
     }

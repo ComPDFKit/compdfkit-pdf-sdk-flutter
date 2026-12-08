@@ -94,7 +94,7 @@ class CPDFPageThumbnailFileDiskCache implements CPDFPageThumbnailDiskCache {
 
   Future<Directory> _rootDirectory() async {
     if (_cacheDirectory != null) {
-      return _cacheDirectory!;
+      return _cacheDirectory;
     }
     final tempDirectory = await ComPDFKit.getTemporaryDirectory();
     return Directory(_join(tempDirectory.path, defaultDirectoryName));

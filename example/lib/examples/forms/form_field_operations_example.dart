@@ -71,15 +71,14 @@ class _FormFieldOperationsPageState
 
   @override
   CPDFConfiguration get configuration => CPDFConfiguration(
-        modeConfig: const CPDFModeConfig(initialViewMode: CPDFViewMode.forms),
-        annotationsConfig: CPDFAnnotationsConfig(
-          annotationAuthor: PreferencesService.documentAuthor,
-        ),
-        readerViewConfig: CPDFReaderViewConfig(
-          linkHighlight: PreferencesService.highlightLink,
-          formFieldHighlight: PreferencesService.highlightForm,
-        )
-      );
+      modeConfig: const CPDFModeConfig(initialViewMode: CPDFViewMode.forms),
+      annotationsConfig: CPDFAnnotationsConfig(
+        annotationAuthor: PreferencesService.documentAuthor,
+      ),
+      readerViewConfig: CPDFReaderViewConfig(
+        linkHighlight: PreferencesService.highlightLink,
+        formFieldHighlight: PreferencesService.highlightForm,
+      ));
 
   @override
   List<String> get menuActions => _menuActions;

@@ -14,6 +14,7 @@ import 'package:compdfkit_flutter/configuration/config/cpdf_ui_style_config.dart
 import 'package:compdfkit_flutter/configuration/contextmenu/cpdf_context_menu_config.dart';
 import 'package:compdfkit_flutter/toolbar/cpdf_custom_toolbar_item.dart';
 import 'package:compdfkit_flutter/util/extension/cpdf_color_extension.dart';
+import 'package:compdfkit_flutter/widgets/cpdf_reader_events.dart';
 import 'package:flutter/material.dart';
 
 import 'config/cpdf_bota_config.dart';
@@ -524,17 +525,18 @@ class CPDFAnnotationsConfig {
       this.interceptAllAnnotationActions,
       this.interceptAnnotationActions});
 
-  Map<String, dynamic> toJson() {
-    final hasNewInterceptionConfig = interceptAllAnnotationActions != null ||
-        interceptAnnotationActions != null;
-    final effectiveInterceptAllAnnotationActions =
-        interceptAllAnnotationActions ?? false;
-    final effectiveInterceptAnnotationActions = interceptAnnotationActions ??
-        [
-          if (interceptNoteAction) CPDFAnnotationType.note,
-          if (interceptLinkAction) CPDFAnnotationType.link,
-        ];
+  /// The effective interception rules, bridging legacy and new fields.
+  ///
+  /// Since 3.3.0.
+  CPDFInterceptionPolicy get interceptionPolicy =>
+      CPDFInterceptionPolicy.fromFields(
+        interceptNoteAction: interceptNoteAction,
+        interceptLinkAction: interceptLinkAction,
+        interceptAllAnnotationActions: interceptAllAnnotationActions,
+        interceptAnnotationActions: interceptAnnotationActions,
+      );
 
+  Map<String, dynamic> toJson() {
     return {
       'availableTypes': availableTypes.map((e) => e.name).toList(),
       'availableTools': availableTools.map((e) => e.name).toList(),
@@ -546,13 +548,7 @@ class CPDFAnnotationsConfig {
       'autoShowStampPicker': autoShowStampPicker,
       'autoShowLinkDialog': autoShowLinkDialog,
       'autoShowNoteEditDialog': autoShowNoteEditDialog,
-      'interceptNoteAction': interceptNoteAction,
-      'interceptLinkAction': interceptLinkAction,
-      if (hasNewInterceptionConfig) ...{
-        'interceptAllAnnotationActions': effectiveInterceptAllAnnotationActions,
-        'interceptAnnotationActions':
-            effectiveInterceptAnnotationActions.map((e) => e.name).toList(),
-      },
+      ...interceptionPolicy.toJson(),
     };
   }
 }

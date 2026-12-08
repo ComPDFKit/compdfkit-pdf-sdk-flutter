@@ -86,8 +86,8 @@ class _BatesPageState extends ExampleBaseState<_BatesPage> {
     final count = await controller.document.getPageCount();
     final list = List<int>.generate(count, (index) => index);
     debugPrint(list.toString());
-    // TODO(Android): 修复添加 Bates 码时发生的原生崩溃问题（#31558）。
-    // TODO(iOS): 修复添加或修改 Bates 码后第一页不刷新的问题（#31550）。
+    // TODO(Android): Fix native crash when adding Bates numbering (#31558).
+    // TODO(iOS): Fix first page not refreshing after adding or updating Bates numbering (#31550).
     final success = await controller.document.updateBates(
       CPDFBates(
         pages: List<int>.generate(count, (index) => index),

@@ -9,6 +9,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.document.ops;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -72,9 +73,9 @@ public final class DocumentStandardOps {
             return;
         }
 
-        String outputPath = call.argument("output_path");
-        String typeValue = call.argument("type");
-        Boolean fontSubsetArg = call.argument("font_subset");
+        String outputPath = call.argument(Keys.OUTPUT_PATH);
+        String typeValue = call.argument(Keys.TYPE);
+        Boolean fontSubsetArg = call.argument(Keys.FONT_SUBSET);
         boolean fontSubset = fontSubsetArg == null || fontSubsetArg;
 
         PDFDocumentType targetType = fromChannelValue(typeValue);
@@ -140,20 +141,20 @@ public final class DocumentStandardOps {
         }
 
         // convertType() mutates the opened document, so it has to be reloaded from its original
-        // source no matter whether saving the output succeeded. Doing this also drops the change
-        // flag, which keeps a later save() from writing the converted content back to the source.
-        final boolean needsReload = converted || document.shouleReloadDocument();
+        // source whether conversion or saving succeeded. This also drops the change flag,
+        // keeping a later save() from writing converted content back to the source.
         final String code = errorCode;
         final String message = errorMessage;
         CThreadPoolUtils.getInstance().executeMain(() -> {
-            String restoreError = needsReload ? restoreDocument(context, document) : null;
-            if (code != null) {
-                result.error(code, message, null);
-            } else if (restoreError != null) {
-                // The output file was written, but the opened document still holds the converted
-                // content and is flagged as changed. Saving it now would overwrite the source, so
+            String restoreError = restoreDocument(context, document);
+            if (restoreError != null) {
+                // The opened document may still hold partially converted content.
+                // Saving it now could overwrite the source, so
                 // this has to surface as an error instead of a silent success.
                 result.error(ERROR_RESTORE_FAILED, restoreError, null);
+            } else if (code != null) {
+                result.error(code, message,
+                        java.util.Collections.singletonMap("document_restored", true));
             } else {
                 result.success(true);
             }

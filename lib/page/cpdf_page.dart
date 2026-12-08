@@ -5,6 +5,8 @@
 // UNAUTHORIZED REPRODUCTION OR DISTRIBUTION IS SUBJECT TO CIVIL AND CRIMINAL PENALTIES.
 // This notice may not be removed from this file.
 
+import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
+import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_markup_annotation.dart';
 import 'package:compdfkit_flutter/annotation/form/cpdf_widget.dart';
@@ -52,7 +54,10 @@ class CPDFPage {
   ///
   /// **Note**: The list is filtered to exclude any invalid or malformed annotations.
   Future<List<CPDFAnnotation>> getAnnotations() async {
-    final rawList = await _channel.invokeMethod('get_annotations', pageIndex);
+    final rawList = await _channel.invokeSpec(
+      CPDFDocumentMethods.getAnnotations,
+      pageIndex,
+    );
     if (rawList is! List) return [];
     return rawList
         .whereType<Map>()
@@ -69,22 +74,43 @@ class CPDFPage {
         .toList();
   }
 
-  Future<List<CPDFWidget>> getWidgets() async {
-    dynamic rawList = await _channel.invokeMethod('get_widgets', pageIndex);
-    if (rawList is! List) return [];
-    return rawList
-        .whereType<Map>()
-        .map((item) {
-          try {
-            final map = Map<String, dynamic>.from(item);
-            return CPDFWidgetRegistry.fromJson(map);
-          } catch (e, stack) {
-            debugPrint('CPDFWidget parse error: $e\n$stack');
-            return null;
-          }
-        })
-        .whereType<CPDFWidget>()
-        .toList();
+  /// Queries the widgets on this page.
+  /// With [strict] enabled, malformed results fail with [FormatException]
+  /// rather than silently dropping records. Unknown subtypes retain common data.
+  /// The default preserves the legacy behavior of skipping malformed records.
+  /// **Since:** strict mode introduced in 3.3.0.
+  Future<List<CPDFWidget>> getWidgets({bool strict = false}) async {
+    final rawList = await _channel.invokeSpec(
+      CPDFDocumentMethods.getWidgets,
+      pageIndex,
+    );
+    if (rawList is! List) {
+      if (strict) {
+        throw const FormatException('Invalid widget list result.');
+      }
+      return [];
+    }
+    final widgets = <CPDFWidget>[];
+    for (var index = 0; index < rawList.length; index++) {
+      final item = rawList[index];
+      if (item is! Map) {
+        if (strict) {
+          throw FormatException('Invalid widget record at index $index.');
+        }
+        continue;
+      }
+      try {
+        widgets
+            .add(CPDFWidgetRegistry.fromJson(Map<String, dynamic>.from(item)));
+      } catch (error, stack) {
+        if (strict) {
+          throw FormatException(
+              'Malformed widget record at index $index: $error');
+        }
+        debugPrint('CPDFWidget parse error: $error\n$stack');
+      }
+    }
+    return widgets;
   }
 
   /// Removes an annotation from the current page.
@@ -94,9 +120,9 @@ class CPDFPage {
   /// bool result = page.removeAnnotation(annotation);
   /// ```
   Future<bool> removeAnnotation(CPDFAnnotation annotation) async {
-    return await _channel.invokeMethod('remove_annotation', {
-      'page_index': pageIndex,
-      'uuid': annotation.uuid,
+    return await _channel.invokeSpec(CPDFDocumentMethods.removeAnnotation, {
+      CPDFChannelKeys.pageIndex: pageIndex,
+      CPDFChannelKeys.uuid: annotation.uuid,
     });
   }
 
@@ -107,9 +133,9 @@ class CPDFPage {
   /// bool result = page.removeWidget(widget);
   /// ```
   Future<bool> removeWidget(CPDFWidget widget) async {
-    return await _channel.invokeMethod('remove_widget', {
-      'page_index': pageIndex,
-      'uuid': widget.uuid,
+    return await _channel.invokeSpec(CPDFDocumentMethods.removeWidget, {
+      CPDFChannelKeys.pageIndex: pageIndex,
+      CPDFChannelKeys.uuid: widget.uuid,
     });
   }
 
@@ -121,7 +147,10 @@ class CPDFPage {
   /// ```
   /// return 0, 90, 180, or 270 degrees.
   Future<int> getRotation() async {
-    return await _channel.invokeMethod('get_page_rotation', pageIndex);
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.getPageRotation,
+      pageIndex,
+    );
   }
 
   /// Set the rotation angle of the current page.
@@ -138,10 +167,13 @@ class CPDFPage {
     }
     if (!validRotations.contains(rotation)) {
       throw ArgumentError(
-          'Invalid rotation value: $rotation. Must be one of 0, 90, 180, or 270.');
+        'Invalid rotation value: $rotation. Must be one of 0, 90, 180, or 270.',
+      );
     }
-    return await _channel.invokeMethod(
-        'set_page_rotation', {'page_index': pageIndex, 'rotation': rotation});
+    return await _channel.invokeSpec(CPDFDocumentMethods.setPageRotation, {
+      CPDFChannelKeys.pageIndex: pageIndex,
+      CPDFChannelKeys.rotation: rotation,
+    });
   }
 
   /// Retrieves a text snippet from the current PDF page based on the specified range.
@@ -173,10 +205,11 @@ class CPDFPage {
   /// print("Text with context: $contextText");
   /// ```
   Future<String> getText(CPDFTextRange range) async {
-    final result = await _channel.invokeMethod('get_search_text', {
-      'page_index': pageIndex,
-      'location': range.location,
-      'length': range.length,
+    final result =
+        await _channel.invokeSpec(CPDFDocumentMethods.getSearchText, {
+      CPDFChannelKeys.pageIndex: pageIndex,
+      CPDFChannelKeys.location: range.location,
+      CPDFChannelKeys.length: range.length,
     });
     return result ?? '';
   }
@@ -195,8 +228,8 @@ class CPDFPage {
   ///
   /// Since v2.6.8
   Future<String> getAllText() async {
-    final result = await _channel.invokeMethod('get_page_text', {
-      'page_index': pageIndex,
+    final result = await _channel.invokeSpec(CPDFDocumentMethods.getPageText, {
+      CPDFChannelKeys.pageIndex: pageIndex,
     });
     return result ?? '';
   }
@@ -223,10 +256,13 @@ class CPDFPage {
   ///
   /// Since v2.6.8
   Future<String> getTextInRect(CPDFRectF rect) async {
-    final result = await _channel.invokeMethod('get_page_text_in_rect', {
-      'page_index': pageIndex,
-      'rect': rect.toJson(),
-    });
+    final result = await _channel.invokeSpec(
+      CPDFDocumentMethods.getPageTextInRect,
+      {
+        CPDFChannelKeys.pageIndex: pageIndex,
+        CPDFChannelKeys.rect: rect.toJson(),
+      },
+    );
     return result ?? '';
   }
 
@@ -247,9 +283,10 @@ class CPDFPage {
   ///
   /// Since v2.6.8
   Future<List<CPDFTextLine>> getTextLines() async {
-    final rawList = await _channel.invokeMethod('get_page_text_lines', {
-      'page_index': pageIndex,
-    });
+    final rawList = await _channel.invokeSpec(
+      CPDFDocumentMethods.getPageTextLines,
+      {CPDFChannelKeys.pageIndex: pageIndex},
+    );
     if (rawList is! List) return [];
     return rawList
         .whereType<Map>()
@@ -278,13 +315,16 @@ class CPDFPage {
   Future<String> getTextByLine(CPDFTextLine line) async {
     if (line.pageIndex != pageIndex) {
       throw ArgumentError(
-          'The line pageIndex (${line.pageIndex}) does not match this pageIndex ($pageIndex).');
+        'The line pageIndex (${line.pageIndex}) does not match this pageIndex ($pageIndex).',
+      );
     }
-    return getText(CPDFTextRange(
-      pageIndex: pageIndex,
-      location: line.location,
-      length: line.length,
-    ));
+    return getText(
+      CPDFTextRange(
+        pageIndex: pageIndex,
+        location: line.location,
+        length: line.length,
+      ),
+    );
   }
 }
 
@@ -294,8 +334,12 @@ class CPDFPageSize {
   final String name;
   final bool isCustom;
 
-  const CPDFPageSize._(this.name, this.width, this.height,
-      {this.isCustom = false});
+  const CPDFPageSize._(
+    this.name,
+    this.width,
+    this.height, {
+    this.isCustom = false,
+  });
 
   CPDFPageSize withOrientation(Orientation orientation) {
     if (orientation == Orientation.landscape) {
@@ -365,7 +409,7 @@ class CPDFPageSize {
     flse,
     halfLetter,
     s11x17,
-    ledger
+    ledger,
   ];
 
   factory CPDFPageSize.custom(int width, int height) {

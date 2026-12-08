@@ -7,6 +7,8 @@
 
 import 'dart:typed_data';
 
+import 'package:compdfkit_flutter/document/optimize/cpdf_optimize_contract.dart';
+
 /// ICC driven color space conversion between RGB and CMYK.
 ///
 /// The conversion stays disabled unless [iccData] holds a non empty ICC
@@ -30,17 +32,18 @@ class CPDFColorSpaceConvertOptions {
   bool get isEnabled => iccData != null && iccData!.isNotEmpty;
 
   Map<String, dynamic> toJson() => {
-        'icc_data': iccData,
-        'rgb_to_cmyk': rgbToCmyk,
+        CPDFOptimizeContract.iccData: iccData,
+        CPDFOptimizeContract.rgbToCmyk: rgbToCmyk,
       };
 
   factory CPDFColorSpaceConvertOptions.fromJson(Map<dynamic, dynamic> json) {
-    final icc = json['icc_data'];
+    final icc = json[CPDFOptimizeContract.iccData];
     return CPDFColorSpaceConvertOptions(
       iccData: icc is Uint8List
           ? icc
           : (icc is List<int> ? Uint8List.fromList(icc) : null),
-      rgbToCmyk: json['rgb_to_cmyk'] as bool? ?? true,
+      rgbToCmyk: json[CPDFOptimizeContract.rgbToCmyk] as bool? ??
+          CPDFOptimizeContract.defaultColorSpaceConvert.rgbToCmyk,
     );
   }
 

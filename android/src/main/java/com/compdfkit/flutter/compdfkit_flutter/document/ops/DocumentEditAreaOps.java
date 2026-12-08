@@ -10,6 +10,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.document.ops;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.compdfkit.core.document.CPDFDocument;
@@ -42,15 +43,15 @@ public final class DocumentEditAreaOps {
 
     public static void createNewTextArea(@NonNull CPDFDocumentContext context,
             @NonNull MethodCall call, @NonNull MethodChannel.Result result) {
-        int pageIndex = call.argument("page_index");
-        HashMap<String, Object> attr = call.argument("attr");
+        int pageIndex = call.argument(Keys.PAGE_INDEX);
+        HashMap<String, Object> attr = call.argument(Keys.ATTR);
 
         HashMap<String, Object> dataMap = new HashMap<>();
         dataMap.put("attr", attr);
-        dataMap.put("content", call.argument("content"));
-        dataMap.put("x", call.argument("x"));
-        dataMap.put("y", call.argument("y"));
-        dataMap.put("max_width", call.argument("max_width"));
+        dataMap.put("content", call.argument(Keys.CONTENT));
+        dataMap.put("x", call.argument(Keys.X));
+        dataMap.put("y", call.argument(Keys.Y));
+        dataMap.put("max_width", call.argument(Keys.MAX_WIDTH));
         dataMap.put("page_index", pageIndex);
         dataMap.put("isEditMode", isEditMode(context));
 
@@ -66,14 +67,14 @@ public final class DocumentEditAreaOps {
 
     public static void createNewImageArea(@NonNull CPDFDocumentContext context,
             @NonNull MethodCall call, @NonNull MethodChannel.Result result) {
-        int pageIndex = call.argument("page_index");
-        HashMap<String, Object> imageData = call.argument("image_data");
+        int pageIndex = call.argument(Keys.PAGE_INDEX);
+        HashMap<String, Object> imageData = call.argument(Keys.IMAGE_DATA);
 
         HashMap<String, Object> dataMap = new HashMap<>();
         dataMap.put("image_data", imageData);
-        dataMap.put("x", call.argument("x"));
-        dataMap.put("y", call.argument("y"));
-        dataMap.put("width", call.argument("width"));
+        dataMap.put("x", call.argument(Keys.X));
+        dataMap.put("y", call.argument(Keys.Y));
+        dataMap.put("width", call.argument(Keys.WIDTH));
         dataMap.put("page_index", pageIndex);
         dataMap.put("isEditMode", isEditMode(context));
 

@@ -25,11 +25,17 @@ public class FlutterCPDFTextFieldWidget extends FlutterCPDFBaseWidget {
 
 
   @Override
+  protected WidgetType widgetType() {
+    return WidgetType.Widget_TextField;
+  }
+
+  @Override
   public void covert(CPDFWidget widget, HashMap<String, Object> map) {
     CPDFTextWidget textWidget = (CPDFTextWidget) widget;
-    map.put("type", "textField");
     map.put("title", textWidget.getFieldName());
-    map.put("text", textWidget.getText());
+    String text = textWidget.getText();
+    map.put("text", text);
+    map.put("isValueKnown", text != null);
     map.put("isMultiline", textWidget.isMultiLine());
     map.put("fontColor", CAppUtils.toHexColor(textWidget.getFontColor()));
     map.put("fontSize", textWidget.getFontSize());

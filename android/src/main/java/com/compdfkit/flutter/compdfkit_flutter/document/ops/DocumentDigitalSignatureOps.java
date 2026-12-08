@@ -10,6 +10,18 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.document.ops;
 
+import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.SignatureErrorCode.INVALID_DOCUMENT;
+import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.SignatureErrorCode.OWNER_PERMISSION_REQUIRED;
+import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.SignatureErrorCode.CERTIFICATE_NOT_FOUND;
+import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.SignatureErrorCode.INVALID_CERTIFICATE_PASSWORD;
+import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.SignatureErrorCode.CERTIFICATE_NOT_TRUSTED;
+import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.SignatureErrorCode.SIGNATURE_WIDGET_NOT_FOUND;
+import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.SignatureErrorCode.SIGNATURE_VERIFICATION_FAILED;
+import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.SignatureErrorCode.SIGNATURE_TIMESTAMP_FAILED;
+import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.SignatureErrorCode.LTV_READINESS_FAILED;
+import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.SignatureErrorCode.LTV_OUTPUT_INVALID;
+
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -56,17 +68,6 @@ import io.flutter.plugin.common.MethodChannel;
 /** Document-level digital signature operations. */
 public final class DocumentDigitalSignatureOps {
 
-    private static final String INVALID_DOCUMENT = "invalid_document";
-    private static final String OWNER_PERMISSION_REQUIRED = "owner_permission_required";
-    private static final String CERTIFICATE_NOT_FOUND = "certificate_not_found";
-    private static final String INVALID_CERTIFICATE_PASSWORD = "invalid_certificate_password";
-    private static final String CERTIFICATE_NOT_TRUSTED = "certificate_not_trusted";
-    private static final String SIGNATURE_WIDGET_NOT_FOUND = "signature_widget_not_found";
-    private static final String SIGNATURE_VERIFICATION_FAILED = "signature_verification_failed";
-    private static final String SIGNATURE_TIMESTAMP_FAILED = "signature_timestamp_failed";
-    private static final String LTV_READINESS_FAILED = "ltv_readiness_failed";
-    private static final String LTV_OUTPUT_INVALID = "ltv_output_invalid";
-
     private DocumentDigitalSignatureOps() {
     }
 
@@ -91,7 +92,7 @@ public final class DocumentDigitalSignatureOps {
 
     public static void verifyDigitalSignature(@NonNull CPDFDocumentContext context,
             @NonNull MethodCall call, @NonNull MethodChannel.Result result) {
-        Number signatureIndex = call.argument("signature_index");
+        Number signatureIndex = call.argument(Keys.SIGNATURE_INDEX);
         if (signatureIndex == null || signatureIndex.intValue() < 0) {
             result.error(SIGNATURE_VERIFICATION_FAILED, "The signature index is invalid.", null);
             return;
@@ -156,8 +157,8 @@ public final class DocumentDigitalSignatureOps {
 
     public static void addSignatureLtv(@NonNull CPDFDocumentContext context,
             @NonNull MethodCall call, @NonNull MethodChannel.Result result) {
-        String outputPath = call.argument("output_path");
-        Map<String, Object> options = call.argument("options");
+        String outputPath = call.argument(Keys.OUTPUT_PATH);
+        Map<String, Object> options = call.argument(Keys.OPTIONS);
         if (TextUtils.isEmpty(outputPath) || options == null) {
             result.error(LTV_OUTPUT_INVALID, "The LTV output request is invalid.", null);
             return;
@@ -219,10 +220,10 @@ public final class DocumentDigitalSignatureOps {
 
     public static void writeSignature(@NonNull CPDFDocumentContext context,
             @NonNull MethodCall call, @NonNull MethodChannel.Result result) {
-        Number pageIndex = call.argument("page_index");
-        String uuid = call.argument("uuid");
-        String outputPath = call.argument("output_path");
-        Map<String, Object> config = call.argument("config");
+        Number pageIndex = call.argument(Keys.PAGE_INDEX);
+        String uuid = call.argument(Keys.UUID);
+        String outputPath = call.argument(Keys.OUTPUT_PATH);
+        Map<String, Object> config = call.argument(Keys.CONFIG);
         if (pageIndex == null || pageIndex.intValue() < 0 || TextUtils.isEmpty(uuid)) {
             result.error(SIGNATURE_WIDGET_NOT_FOUND,
                     "The signature form field could not be found.", null);

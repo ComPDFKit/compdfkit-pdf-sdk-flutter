@@ -181,7 +181,8 @@ class CPDFBackground {
     return <String, dynamic>{
       'pages': pages.join(','),
       'type': type.value,
-      if (color != null) 'color': color!.withValues(alpha: 1).toHex(),
+      if (color != null)
+        'color': Color(color!.toCompatArgb32() | 0xFF000000).toHex(),
       if (imagePath != null) 'image_path': imagePath,
       'opacity': opacity,
       'scale': scale,

@@ -8,6 +8,8 @@
  *
  */
 
+import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
+import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
 import 'package:flutter/services.dart';
 
 import 'cpdf_history_manager_base.dart';
@@ -71,7 +73,7 @@ class CPDFEditorHistoryManager implements CPDFHistoryManagerBase {
   /// ```
   @override
   Future<bool> canRedo() async {
-    return await _channel.invokeMethod('content_editor_can_redo');
+    return await _channel.invokeSpec(CPDFViewerMethods.contentEditorCanRedo);
   }
 
   /// Checks if an undo operation can be performed.
@@ -82,7 +84,7 @@ class CPDFEditorHistoryManager implements CPDFHistoryManagerBase {
   /// ```
   @override
   Future<bool> canUndo() async {
-    return await _channel.invokeMethod('content_editor_can_undo');
+    return await _channel.invokeSpec(CPDFViewerMethods.contentEditorCanUndo);
   }
 
   /// Performs a redo operation.
@@ -93,7 +95,7 @@ class CPDFEditorHistoryManager implements CPDFHistoryManagerBase {
   /// ```
   @override
   Future<void> redo() async {
-    await _channel.invokeMethod('content_editor_redo');
+    await _channel.invokeSpec(CPDFViewerMethods.contentEditorRedo);
   }
 
   /// Performs an undo operation.
@@ -104,6 +106,6 @@ class CPDFEditorHistoryManager implements CPDFHistoryManagerBase {
   /// ```
   @override
   Future<void> undo() async {
-    await _channel.invokeMethod('content_editor_undo');
+    await _channel.invokeSpec(CPDFViewerMethods.contentEditorUndo);
   }
 }

@@ -8,6 +8,8 @@
  *
  */
 
+import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
+import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
 import 'package:compdfkit_flutter/history/cpdf_history_manager_base.dart';
 import 'package:flutter/services.dart';
 
@@ -56,7 +58,8 @@ class CPDFAnnotationHistoryManager extends CPDFHistoryManagerBase {
   /// });
   /// ```
   void setOnHistoryChangedListener(
-      CPDFAnnotationHistoryChangedCallback callback) {
+    CPDFAnnotationHistoryChangedCallback callback,
+  ) {
     _onHistoryChanged = callback;
   }
 
@@ -78,7 +81,7 @@ class CPDFAnnotationHistoryManager extends CPDFHistoryManagerBase {
   /// Returns a [Future<bool>] that resolves to `true` if undo is possible, otherwise `false`.<br/>
   @override
   Future<bool> canRedo() async {
-    return await _channel.invokeMethod('annotation_can_redo');
+    return await _channel.invokeSpec(CPDFViewerMethods.annotationCanRedo);
   }
 
   /// Checks if a redo operation is possible.<br/>
@@ -91,7 +94,7 @@ class CPDFAnnotationHistoryManager extends CPDFHistoryManagerBase {
   /// Returns a [Future<bool>] that resolves to `true` if redo is possible, otherwise `false`.<br/>
   @override
   Future<bool> canUndo() async {
-    return await _channel.invokeMethod('annotation_can_undo');
+    return await _channel.invokeSpec(CPDFViewerMethods.annotationCanUndo);
   }
 
   /// Performs a redo operation on the annotation history.<br/>
@@ -103,7 +106,7 @@ class CPDFAnnotationHistoryManager extends CPDFHistoryManagerBase {
   ///
   @override
   Future<void> redo() async {
-    await _channel.invokeMethod('annotation_redo');
+    await _channel.invokeSpec(CPDFViewerMethods.annotationRedo);
   }
 
   /// Performs an undo operation on the annotation history.<br/>
@@ -113,6 +116,6 @@ class CPDFAnnotationHistoryManager extends CPDFHistoryManagerBase {
   /// ```
   @override
   Future<void> undo() async {
-    await _channel.invokeMethod('annotation_undo');
+    await _channel.invokeSpec(CPDFViewerMethods.annotationUndo);
   }
 }

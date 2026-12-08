@@ -9,6 +9,7 @@
  */
 
 import 'package:compdfkit_flutter/annotation/form/cpdf_widget.dart';
+import 'package:compdfkit_flutter/annotation/form/cpdf_widget_fields.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 
 /// Signature form widget.
@@ -29,6 +30,9 @@ class CPDFSignatureWidget extends CPDFWidget {
     required super.fillColor,
     super.uuid,
     super.createDate,
+    super.modifyDate,
+    super.isReadOnly,
+    super.isValueKnown,
     super.isRequired,
     super.borderWidth = 2,
     this.isSigned = false,
@@ -44,21 +48,15 @@ class CPDFSignatureWidget extends CPDFWidget {
   /// ```
   final bool isSigned;
 
-  factory CPDFSignatureWidget.fromJson(Map<String, dynamic> json) {
-    CPDFWidget common = CPDFWidget.fromJson(json);
-    return CPDFSignatureWidget(
-      title: common.title,
-      page: common.page,
-      uuid: common.uuid,
-      createDate: common.createDate,
-      isRequired: common.isRequired,
-      rect: common.rect,
-      borderColor: common.borderColor,
-      borderWidth: common.borderWidth,
-      fillColor: common.fillColor,
-      isSigned: json['isSigned'] == true || json['is_signed'] == true,
-    );
-  }
+  factory CPDFSignatureWidget.fromJson(Map<String, dynamic> json) =>
+      CPDFSignatureWidget._fromJson(CPDFWidgetFields.fromJson(json), json);
+
+  /// Only the fields unique to this widget are parsed here; the common ones
+  /// come from [CPDFWidgetFields].
+  CPDFSignatureWidget._fromJson(
+      CPDFWidgetFields fields, Map<String, dynamic> json)
+      : isSigned = json['isSigned'] == true || json['is_signed'] == true,
+        super.fromFields(fields, type: CPDFFormType.signaturesFields);
 
   @override
   Map<String, dynamic> toJson() => {

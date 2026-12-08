@@ -5,10 +5,13 @@
 // UNAUTHORIZED REPRODUCTION OR DISTRIBUTION IS SUBJECT TO CIVIL AND CRIMINAL PENALTIES.
 // This notice may not be removed from this file.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:core';
 import 'dart:io';
 
+import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
+import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/document/cpdf_background.dart';
 import 'package:compdfkit_flutter/document/cpdf_bookmark.dart';
@@ -19,6 +22,7 @@ import 'package:compdfkit_flutter/document/cpdf_outline.dart';
 import 'package:compdfkit_flutter/document/cpdf_watermark.dart';
 import 'package:compdfkit_flutter/edit/cpdf_edit_area.dart';
 import 'package:compdfkit_flutter/page/cpdf_page.dart';
+import 'package:compdfkit_flutter/page/cpdf_page_coordinate_space.dart';
 import 'package:compdfkit_flutter/page/cpdf_text_searcher.dart';
 import 'package:compdfkit_flutter/util/extension/cpdf_color_extension.dart';
 import 'package:flutter/foundation.dart';
@@ -35,6 +39,7 @@ import '../compdfkit.dart';
 import '../configuration/attributes/cpdf_editor_text_attr.dart';
 import '../edit/cpdf_image_data.dart';
 import '../util/cpdf_uuid_util.dart';
+import 'cpdf_document_session.dart';
 import 'cpdf_info.dart';
 
 /// A class to handle PDF documents without using [CPDFReaderWidget]
@@ -57,6 +62,82 @@ class CPDFDocument {
 
   bool _isValid = false;
   bool _isClosed = false;
+  int _businessRevision = 0;
+  bool _businessReady = false;
+  bool _nativeSourceReady = false;
+  int _pendingSourceOperations = 0;
+  Future<void> _sourceOperations = Future<void>.value();
+  final Map<CPDFDocumentSession, int> _businessSessions = {};
+
+  /// Source generation used by business adapters; open, close and native reloads expire it.
+  /// **Since:** 3.3.0
+  int get businessRevision => _businessRevision;
+
+  /// Whether the most recent source operation completed with a ready document.
+  /// **Since:** 3.3.0
+  bool get isBusinessReady => _businessReady;
+
+  /// Tracks a session so source replacement cannot race its pending SDK calls.
+  /// Source changes must be requested outside the registered session operation.
+  /// **Since:** 3.3.0
+  void registerBusinessSession(CPDFDocumentSession session, int revision) {
+    _businessSessions[session] = revision;
+  }
+
+  Future<void> _drainBusinessSessions() async {
+    await Future.wait(
+        _businessSessions.keys.toList().map((session) => session.whenIdle));
+    _businessSessions
+        .removeWhere((session, revision) => revision < _businessRevision);
+  }
+
+  // Native reloads replace annotation/widget identities. Serialize them with
+  // open/close and expire shared sessions before waiting for in-flight work.
+  Future<T> _replaceBusinessSource<T>(Future<T> Function() action) async {
+    final revision = ++_businessRevision;
+    _businessReady = false;
+    final hasPrevious = _pendingSourceOperations > 0;
+    _pendingSourceOperations++;
+    final previous = _sourceOperations;
+    final finished = Completer<void>();
+    _sourceOperations = finished.future;
+    try {
+      if (hasPrevious) {
+        await previous;
+      }
+      if (_businessSessions.isNotEmpty) {
+        await _drainBusinessSessions();
+      }
+      if (!_nativeSourceReady) {
+        throw PlatformException(code: 'DOCUMENT_INVALID');
+      }
+      _nativeSourceReady = false;
+      try {
+        final result = await action();
+        _nativeSourceReady = result != false;
+        return result;
+      } on PlatformException catch (error) {
+        // A confirmed restore or a preflight rejection leaves a usable source.
+        final details = error.details;
+        _nativeSourceReady =
+            (details is Map && details['document_restored'] == true) ||
+                const {
+                  'INVALID_OUTPUT_PATH',
+                  'INVALID_OPTIMIZE_OPTIONS',
+                  'OPTIMIZE_ALREADY_RUNNING',
+                  'ENCRYPTED_DOCUMENT_NOT_CONVERTIBLE',
+                  'UNSUPPORTED_PDF_STANDARD',
+                }.contains(error.code);
+        rethrow;
+      }
+    } finally {
+      if (revision == _businessRevision) {
+        _businessReady = _nativeSourceReady;
+      }
+      _pendingSourceOperations--;
+      finished.complete();
+    }
+  }
 
   bool get isValid => _isValid;
 
@@ -104,29 +185,55 @@ class CPDFDocument {
   CPDFDocument._(String id, {bool isValid = false}) {
     _channel = MethodChannel('com.compdfkit.flutter.document_$id');
     _isValid = isValid;
+    _businessReady = isValid;
+    _nativeSourceReady = isValid;
   }
 
   CPDFDocument.withController(int viewId)
       : _channel = MethodChannel('com.compdfkit.flutter.document_$viewId'),
-        _isValid = true;
+        _isValid = true,
+        _businessReady = true,
+        _nativeSourceReady = true;
 
-  Future<CPDFDocumentError> open(
-    String filePath, {
-    String password = '',
-  }) async {
+  /// Opens a source and expires business sessions bound to the previous source.
+  /// Source operations are serialized and wait for registered business work.
+  /// A failed open leaves business adapters unavailable until a successful retry;
+  /// the legacy [isValid] flag retains its existing native API semantics.
+  /// Opening successfully does not itself prove owner authorization. Inspect
+  /// [checkOwnerUnlocked] before relying on owner access. On iOS, a non-empty
+  /// password also checks owner access for encrypted PDFs already readable with
+  /// an empty user password. Read access alone does not imply owner access.
+  Future<CPDFDocumentError> open(String filePath,
+      {String password = ''}) async {
+    final revision = ++_businessRevision;
+    _businessReady = false;
+    _pendingSourceOperations++;
+    final previous = _sourceOperations;
+    final finished = Completer<void>();
+    _sourceOperations = finished.future;
     try {
-      var error = await _channel.invokeMethod('open_document', {
-        'filePath': filePath,
-        'password': password,
+      await previous;
+      await _drainBusinessSessions();
+      _nativeSourceReady = false;
+      var error = await _channel.invokeSpec(CPDFDocumentMethods.openDocument, {
+        CPDFChannelKeys.openFilePath: filePath,
+        CPDFChannelKeys.password: password,
       });
       var type = CPDFDocumentError.values.where((e) => e.name == error).first;
       if (type == CPDFDocumentError.success) {
         _isValid = true;
         _isClosed = false;
       }
+      _nativeSourceReady = type == CPDFDocumentError.success;
+      if (revision == _businessRevision) {
+        _businessReady = _nativeSourceReady;
+      }
       return type;
     } on PlatformException {
       return CPDFDocumentError.unknown;
+    } finally {
+      _pendingSourceOperations--;
+      finished.complete();
     }
   }
 
@@ -137,7 +244,7 @@ class CPDFDocument {
   /// var fileName = await document.getFileName();
   /// ```
   Future<String> getFileName() async {
-    return await _channel.invokeMethod('get_file_name');
+    return await _channel.invokeSpec(CPDFDocumentMethods.getFileName);
   }
 
   /// Checks if the PDF document is encrypted.
@@ -147,7 +254,7 @@ class CPDFDocument {
   /// var isEncrypted = await document.isEncrypted();
   /// ```
   Future<bool> isEncrypted() async {
-    return await _channel.invokeMethod('is_encrypted');
+    return await _channel.invokeSpec(CPDFDocumentMethods.isEncrypted);
   }
 
   /// Checks if the PDF document is an image document.
@@ -158,7 +265,7 @@ class CPDFDocument {
   /// var isImageDoc = await document.isImageDoc();
   /// ```
   Future<bool> isImageDoc() async {
-    return await _channel.invokeMethod('is_image_doc');
+    return await _channel.invokeSpec(CPDFDocumentMethods.isImageDoc);
   }
 
   /// Gets the current document's permissions. There are three types of permissions:
@@ -172,7 +279,9 @@ class CPDFDocument {
   /// var permissions = await document.getPermissions();
   /// ```
   Future<CPDFDocumentPermissions> getPermissions() async {
-    int permissionId = await _channel.invokeMethod('get_permissions');
+    int permissionId = await _channel.invokeSpec(
+      CPDFDocumentMethods.getPermissions,
+    );
     return CPDFDocumentPermissions.values[permissionId];
   }
 
@@ -183,7 +292,7 @@ class CPDFDocument {
   /// var isUnlocked = await document.checkOwnerUnlocked();
   /// ```
   Future<bool> checkOwnerUnlocked() async {
-    return await _channel.invokeMethod('check_owner_unlocked');
+    return await _channel.invokeSpec(CPDFDocumentMethods.checkOwnerUnlocked);
   }
 
   /// Whether the owner password is correct.
@@ -193,8 +302,8 @@ class CPDFDocument {
   /// var isCorrect = await document.checkOwnerPassword('password');
   /// ```
   Future<bool> checkOwnerPassword(String password) async {
-    return await _channel.invokeMethod('check_owner_password', {
-      'password': password,
+    return await _channel.invokeSpec(CPDFDocumentMethods.checkOwnerPassword, {
+      CPDFChannelKeys.password: password,
     });
   }
 
@@ -205,7 +314,7 @@ class CPDFDocument {
   /// bool hasChange = await document.hasChange();
   /// ```
   Future<bool> hasChange() async {
-    return await _channel.invokeMethod('has_change');
+    return await _channel.invokeSpec(CPDFDocumentMethods.hasChange);
   }
 
   /// Imports annotations from the specified XFDF file into the current PDF document.
@@ -221,7 +330,10 @@ class CPDFDocument {
   /// **Returns:**
   ///   true if the import is successful; otherwise, false.
   Future<bool> importAnnotations(String xfdfFile) async {
-    return await _channel.invokeMethod('import_annotations', xfdfFile);
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.importAnnotations,
+      xfdfFile,
+    );
   }
 
   /// Exports annotations from the current PDF document to an XFDF file.
@@ -234,7 +346,7 @@ class CPDFDocument {
   /// Returns:
   ///   The path of the XFDF file if export is successful; an empty string if the export fails.
   Future<String> exportAnnotations() async {
-    return await _channel.invokeMethod('export_annotations');
+    return await _channel.invokeSpec(CPDFDocumentMethods.exportAnnotations);
   }
 
   /// Delete all comments in the current document
@@ -244,7 +356,7 @@ class CPDFDocument {
   /// bool result = await document.removeAllAnnotations();
   /// ```
   Future<bool> removeAllAnnotations() async {
-    return await _channel.invokeMethod('remove_all_annotations');
+    return await _channel.invokeSpec(CPDFDocumentMethods.removeAllAnnotations);
   }
 
   /// Get the total number of pages in the current document
@@ -254,7 +366,7 @@ class CPDFDocument {
   /// int pageCount = await document.getPageCount();
   /// ```
   Future<int> getPageCount() async {
-    return await _channel.invokeMethod('get_page_count');
+    return await _channel.invokeSpec(CPDFDocumentMethods.getPageCount);
   }
 
   /// Save document
@@ -272,9 +384,9 @@ class CPDFDocument {
     bool saveIncremental = true,
     bool fontSubSet = true,
   }) async {
-    return await _channel.invokeMethod('save', {
-      'save_incremental': saveIncremental,
-      'font_sub_set': fontSubSet,
+    return await _channel.invokeSpec(CPDFDocumentMethods.save, {
+      CPDFChannelKeys.saveIncremental: saveIncremental,
+      CPDFChannelKeys.fontSubSet: fontSubSet,
     });
   }
 
@@ -297,15 +409,42 @@ class CPDFDocument {
     bool fontSubSet = true,
   }) async {
     try {
-      return await _channel.invokeMethod('save_as', {
-        'save_path': savePath,
-        'remove_security': removeSecurity,
-        'font_sub_set': fontSubSet,
+      return await _channel.invokeSpec(CPDFDocumentMethods.saveAs, {
+        CPDFChannelKeys.savePath: savePath,
+        CPDFChannelKeys.removeSecurity: removeSecurity,
+        CPDFChannelKeys.fontSubSet: fontSubSet,
       });
     } on PlatformException catch (e) {
       debugPrint(e.details);
       return false;
     } catch (e) {
+      return false;
+    }
+  }
+
+  /// Writes pending edits to a separate native filesystem PDF without switching
+  /// the open source, removing security, subsetting fonts or clearing dirty state.
+  /// [savePath] must be an absolute file path different from the open source.
+  /// Existing destination files may be overwritten. Content URIs are unsupported.
+  /// Returns false when the native SDK rejects the copy; invalid paths throw
+  /// [ArgumentError]. Use [save] to persist changes to the current source instead.
+  /// **Since:** 3.3.0
+  Future<bool> saveCopy(String savePath) async {
+    if (savePath.trim().isEmpty ||
+        !File(savePath).isAbsolute ||
+        Uri.tryParse(savePath)?.hasScheme == true) {
+      throw ArgumentError.value(
+          savePath, 'savePath', 'Use an absolute file path.');
+    }
+    try {
+      return await _channel.invokeSpec<bool>(CPDFDocumentMethods.saveAs, {
+            CPDFChannelKeys.savePath: savePath,
+            CPDFChannelKeys.removeSecurity: false,
+            CPDFChannelKeys.fontSubSet: false,
+            CPDFChannelKeys.preserveSource: true,
+          }) ??
+          false;
+    } on PlatformException {
       return false;
     }
   }
@@ -317,7 +456,7 @@ class CPDFDocument {
   /// await document.printDocument();
   /// ```
   Future<void> printDocument() async {
-    await _channel.invokeMethod('print');
+    await _channel.invokeSpec(CPDFDocumentMethods.print);
   }
 
   /// Remove the user password and owner permission password
@@ -329,7 +468,7 @@ class CPDFDocument {
   /// ```
   Future<bool> removePassword() async {
     try {
-      return await _channel.invokeMethod('remove_password');
+      return await _channel.invokeSpec(CPDFDocumentMethods.removePassword);
     } on PlatformException catch (e) {
       debugPrint(e.message);
       return false;
@@ -360,12 +499,12 @@ class CPDFDocument {
     CPDFDocumentEncryptAlgo encryptAlgo = CPDFDocumentEncryptAlgo.rc4,
   }) async {
     try {
-      return await _channel.invokeMethod('set_password', {
-        'user_password': userPassword,
-        'owner_password': ownerPassword,
-        'allows_printing': allowsPrinting,
-        'allows_copying': allowsCopying,
-        'encrypt_algo': encryptAlgo.name,
+      return await _channel.invokeSpec(CPDFDocumentMethods.setPassword, {
+        CPDFChannelKeys.userPassword: userPassword,
+        CPDFChannelKeys.ownerPassword: ownerPassword,
+        CPDFChannelKeys.allowsPrinting: allowsPrinting,
+        CPDFChannelKeys.allowsCopying: allowsCopying,
+        CPDFChannelKeys.encryptAlgo: encryptAlgo.name,
       });
     } on PlatformException catch (e) {
       debugPrint(e.message);
@@ -380,8 +519,8 @@ class CPDFDocument {
   /// CPDFDocumentEncryptAlgo encryptAlgo = await controller.document.getEncryptAlgo();
   /// ```
   Future<CPDFDocumentEncryptAlgo> getEncryptAlgo() async {
-    String encryptAlgoStr = await _channel.invokeMethod(
-      'get_encrypt_algorithm',
+    String encryptAlgoStr = await _channel.invokeSpec(
+      CPDFDocumentMethods.getEncryptAlgorithm,
     );
     return CPDFDocumentEncryptAlgo.values
         .where((e) => e.name == encryptAlgoStr)
@@ -402,7 +541,9 @@ class CPDFDocument {
   /// }
   /// ```
   Future<CPDFHeaderFooter?> getHeaderFooter() async {
-    final result = await _channel.invokeMethod('get_header_footer');
+    final result = await _channel.invokeSpec(
+      CPDFDocumentMethods.getHeaderFooter,
+    );
     if (result is! Map) {
       return null;
     }
@@ -442,8 +583,8 @@ class CPDFDocument {
       debugPrint('updateHeaderFooter error: $validationError');
       return false;
     }
-    return await _channel.invokeMethod(
-      'update_header_footer',
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.updateHeaderFooter,
       headerFooter.toJson(),
     );
   }
@@ -460,7 +601,7 @@ class CPDFDocument {
   /// final success = await controller.document.clearHeaderFooter();
   /// ```
   Future<bool> clearHeaderFooter() async {
-    return await _channel.invokeMethod('clear_header_footer');
+    return await _channel.invokeSpec(CPDFDocumentMethods.clearHeaderFooter);
   }
 
   /// Reads the PDF standard conformance level declared by the document.
@@ -476,7 +617,9 @@ class CPDFDocument {
   /// ```
   Future<CPDFPdfStandardType> getPdfStandardType() async {
     try {
-      final result = await _channel.invokeMethod('get_pdf_standard_type');
+      final result = await _channel.invokeSpec(
+        CPDFDocumentMethods.getPdfStandardType,
+      );
       return CPDFPdfStandardType.fromValue(result as String?);
     } on PlatformException catch (e) {
       throw CPDFPdfStandardException(e.code, e.message ?? '');
@@ -509,6 +652,9 @@ class CPDFDocument {
   ///   [CPDFPdfStandardType.pdf] and throws a [CPDFPdfStandardException] with
   ///   code `UNSUPPORTED_PDF_STANDARD`.
   ///
+  /// On Android this expires existing business sessions. Reacquire the session
+  /// and annotation/widget snapshots after conversion or recovery.
+  ///
   /// Since v3.2.0
   ///
   /// example:
@@ -530,12 +676,19 @@ class CPDFDocument {
       );
     }
     try {
-      final result = await _channel.invokeMethod('convert_to_pdf_standard', {
-        'output_path': outputPath,
-        'type': type.value,
-        'font_subset': fontSubset,
-      });
-      return result == true;
+      Future<bool> convert() async {
+        final result = await _channel
+            .invokeSpec(CPDFDocumentMethods.convertToPdfStandard, {
+          CPDFChannelKeys.outputPath: outputPath.trim(),
+          CPDFChannelKeys.type: type.value,
+          CPDFChannelKeys.fontSubset: fontSubset,
+        });
+        return result == true;
+      }
+
+      return defaultTargetPlatform == TargetPlatform.android
+          ? await _replaceBusinessSource(convert)
+          : await convert();
     } on PlatformException catch (e) {
       throw CPDFPdfStandardException(e.code, e.message ?? '');
     }
@@ -545,6 +698,9 @@ class CPDFDocument {
   void Function(int pageIndex)? _optimizeProgressListener;
 
   bool _optimizeCallHandlerInstalled = false;
+  bool _optimizePending = false;
+  bool _optimizeNativeStarted = false;
+  bool _optimizeCancelledBeforeStart = false;
 
   /// Installs the native to Dart call handler the first time it is needed.
   ///
@@ -567,7 +723,7 @@ class CPDFDocument {
         }
         final arguments = call.arguments;
         final pageIndex = arguments is Map
-            ? (arguments['page_index'] as num?)?.toInt()
+            ? (arguments[CPDFChannelKeys.pageIndex] as num?)?.toInt()
             : null;
         if (pageIndex != null) {
           listener(pageIndex);
@@ -594,7 +750,9 @@ class CPDFDocument {
   /// ```
   Future<CPDFOptimizeOptions> getOptimizeOptions() async {
     try {
-      final result = await _channel.invokeMethod('get_optimize_options');
+      final result = await _channel.invokeSpec(
+        CPDFDocumentMethods.getOptimizeOptions,
+      );
       if (result is Map) {
         return CPDFOptimizeOptions.fromJson(result);
       }
@@ -609,8 +767,15 @@ class CPDFDocument {
   ///
   /// * [outputPath] must be writable, its parent directory must exist, and it
   ///   must differ from the path of the current document.
-  /// * When [options] is null the options currently held by the native
-  ///   document are used.
+  /// * When [options] is null the native side starts the run with the options
+  ///   the document currently holds, read atomically with the start, so a
+  ///   [cancelOptimize] issued right after this call is never lost and flag
+  ///   bits unknown to this Dart layer are kept. A platform whose document
+  ///   holds no readable options (iOS) uses the optimize contract defaults,
+  ///   which are sent along for that purpose.
+  /// * Explicit [options] are validated against the optimize contract before
+  ///   the channel is touched. Out of range values throw with code
+  ///   `INVALID_OPTIMIZE_OPTIONS`.
   /// * [fontSubset] embeds only the glyphs the document actually uses.
   /// * The native SDK leaves the opened document unusable once the copy is
   ///   written. This method reopens it from its original source before
@@ -657,37 +822,58 @@ class CPDFDocument {
         'outputPath must not be empty.',
       );
     }
-    // Only the call that actually installed the listener may replace or clear
-    // it. The native side allows a single run per document, so a second,
-    // overlapping call is rejected anyway; letting it touch the listener would
-    // silently stop the progress of the run that is still in flight. The
-    // listener is always torn down afterwards, so a failed run cannot leave a
-    // stale listener behind.
-    final ownsListener =
-        onProgress != null && _optimizeProgressListener == null;
-    if (ownsListener) {
-      _ensureNativeCallHandler();
-      _optimizeProgressListener = onProgress;
+    // Explicit options are validated before anything is installed or sent.
+    final explicitError = options?.validate();
+    if (explicitError != null) {
+      throw CPDFOptimizeException('INVALID_OPTIMIZE_OPTIONS', explicitError);
     }
-    try {
-      final result = await _channel.invokeMethod('optimize_document_to_file', {
-        'output_path': trimmedOutputPath,
-        'font_subset': fontSubset,
-        if (options != null) 'options': options.toJson(),
-      });
-      if (result is Map) {
-        return CPDFOptimizeResult.fromJson(result);
-      }
+    if (_optimizePending) {
       throw const CPDFOptimizeException(
-        'OPTIMIZE_FAILED',
-        'The native side returned no optimize result.',
+        'OPTIMIZE_ALREADY_RUNNING',
+        'Another optimize run is already pending on this document.',
       );
+    }
+    _optimizePending = true;
+    _optimizeCancelledBeforeStart = false;
+    try {
+      return await _replaceBusinessSource(() async {
+        if (_optimizeCancelledBeforeStart) {
+          return const CPDFOptimizeResult(
+            ok: false,
+            cancelled: true,
+            pagesProcessed: 0,
+            stepsUs: 0,
+            saveUs: 0,
+          );
+        }
+        if (onProgress != null) {
+          _ensureNativeCallHandler();
+          _optimizeProgressListener = onProgress;
+        }
+        _optimizeNativeStarted = true;
+        final result = await _channel
+            .invokeSpec(CPDFDocumentMethods.optimizeDocumentToFile, {
+          CPDFChannelKeys.outputPath: trimmedOutputPath,
+          CPDFChannelKeys.fontSubset: fontSubset,
+          if (options != null) CPDFChannelKeys.options: options.toJson(),
+          if (options == null)
+            CPDFChannelKeys.defaultOptions:
+                const CPDFOptimizeOptions().toJson(),
+        });
+        if (result is Map) {
+          return CPDFOptimizeResult.fromJson(result);
+        }
+        throw PlatformException(
+          code: 'OPTIMIZE_FAILED',
+          message: 'The native side returned no optimize result.',
+        );
+      });
     } on PlatformException catch (e) {
       throw CPDFOptimizeException(e.code, e.message ?? '');
     } finally {
-      if (ownsListener) {
-        _optimizeProgressListener = null;
-      }
+      _optimizeProgressListener = null;
+      _optimizeNativeStarted = false;
+      _optimizePending = false;
     }
   }
 
@@ -705,8 +891,12 @@ class CPDFDocument {
   /// await document.cancelOptimize();
   /// ```
   Future<void> cancelOptimize() async {
+    if (_optimizePending && !_optimizeNativeStarted) {
+      _optimizeCancelledBeforeStart = true;
+      return;
+    }
     try {
-      await _channel.invokeMethod('cancel_optimize');
+      await _channel.invokeSpec(CPDFDocumentMethods.cancelOptimize);
     } on PlatformException catch (e) {
       throw CPDFOptimizeException(e.code, e.message ?? '');
     }
@@ -724,7 +914,7 @@ class CPDFDocument {
   /// }
   /// ```
   Future<CPDFBates?> getBates() async {
-    final result = await _channel.invokeMethod('get_bates');
+    final result = await _channel.invokeSpec(CPDFDocumentMethods.getBates);
     if (result is! Map) return null;
     return CPDFBates.fromJson(Map<String, dynamic>.from(result));
   }
@@ -755,7 +945,10 @@ class CPDFDocument {
       debugPrint('updateBates error: $validationError');
       return false;
     }
-    return await _channel.invokeMethod('update_bates', bates.toJson());
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.updateBates,
+      bates.toJson(),
+    );
   }
 
   /// Clears all Bates numbering from the document.
@@ -765,7 +958,7 @@ class CPDFDocument {
   /// final success = await controller.document.clearBates();
   /// ```
   Future<bool> clearBates() async {
-    return await _channel.invokeMethod('clear_bates');
+    return await _channel.invokeSpec(CPDFDocumentMethods.clearBates);
   }
 
   /// Gets the current document background configuration.
@@ -785,8 +978,8 @@ class CPDFDocument {
   /// }
   /// ```
   Future<CPDFBackground?> getBackground() async {
-    //TODO: Android, iOS pages 返回为空
-    final result = await _channel.invokeMethod('get_background');
+    // TODO: Android and iOS currently return empty pages.
+    final result = await _channel.invokeSpec(CPDFDocumentMethods.getBackground);
     if (result is! Map) {
       return null;
     }
@@ -818,8 +1011,8 @@ class CPDFDocument {
       debugPrint('updateBackground error: $validationError');
       return false;
     }
-    return await _channel.invokeMethod(
-      'update_background',
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.updateBackground,
       background.toJson(),
     );
   }
@@ -835,7 +1028,7 @@ class CPDFDocument {
   /// final success = await controller.document.clearBackground();
   /// ```
   Future<bool> clearBackground() async {
-    return await _channel.invokeMethod('clear_background');
+    return await _channel.invokeSpec(CPDFDocumentMethods.clearBackground);
   }
 
   /// Create document watermarks, including text watermarks and image watermarks
@@ -868,7 +1061,10 @@ class CPDFDocument {
       debugPrint('createWatermark error: $validationError');
       return false;
     }
-    return await _channel.invokeMethod('create_watermark', watermark.toJson());
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.createWatermark,
+      watermark.toJson(),
+    );
   }
 
   /// Gets the number of watermarks in the current document.
@@ -883,7 +1079,8 @@ class CPDFDocument {
   /// print('Watermark count: $count');
   /// ```
   Future<int> getWatermarkCount() async {
-    return await _channel.invokeMethod('get_watermark_count') ?? 0;
+    return await _channel.invokeSpec(CPDFDocumentMethods.getWatermarkCount) ??
+        0;
   }
 
   /// Gets the watermark at [index].
@@ -911,9 +1108,9 @@ class CPDFDocument {
     int index, {
     bool exportImage = false,
   }) async {
-    final result = await _channel.invokeMethod('get_watermark', {
-      'index': index,
-      'export_image': exportImage,
+    final result = await _channel.invokeSpec(CPDFDocumentMethods.getWatermark, {
+      CPDFChannelKeys.index: index,
+      CPDFChannelKeys.exportImage: exportImage,
     });
     _debugPrintWatermarkData('getWatermark result', result);
     if (result is! Map) {
@@ -941,9 +1138,10 @@ class CPDFDocument {
   /// }
   /// ```
   Future<List<CPDFWatermark>> getWatermarks({bool exportImages = false}) async {
-    final result = await _channel.invokeMethod('get_watermarks', {
-      'export_images': exportImages,
-    });
+    final result = await _channel.invokeSpec(
+      CPDFDocumentMethods.getWatermarks,
+      {CPDFChannelKeys.exportImages: exportImages},
+    );
     _debugPrintWatermarkData('getWatermarks result', result);
     if (result is! List) {
       return <CPDFWatermark>[];
@@ -988,9 +1186,9 @@ class CPDFDocument {
       debugPrint('updateWatermark error: $validationError');
       return false;
     }
-    return await _channel.invokeMethod('update_watermark', {
+    return await _channel.invokeSpec(CPDFDocumentMethods.updateWatermark, {
       ...watermark.toJson(),
-      'index': index,
+      CPDFChannelKeys.index: index,
     });
   }
 
@@ -1012,7 +1210,9 @@ class CPDFDocument {
   /// print('Remove watermark result: $success');
   /// ```
   Future<bool> removeWatermark(int index) async {
-    return await _channel.invokeMethod('remove_watermark', {'index': index});
+    return await _channel.invokeSpec(CPDFDocumentMethods.removeWatermark, {
+      CPDFChannelKeys.index: index,
+    });
   }
 
   /// remove all watermark
@@ -1022,7 +1222,7 @@ class CPDFDocument {
   /// await controller.document.removeAllWatermarks();
   /// ```
   Future<void> removeAllWatermarks() async {
-    return await _channel.invokeMethod('remove_all_watermarks');
+    return await _channel.invokeSpec(CPDFDocumentMethods.removeAllWatermarks);
   }
 
   void _debugPrintWatermarkData(String label, Object? data) {
@@ -1030,15 +1230,30 @@ class CPDFDocument {
     debugPrint('$label:\n$formattedData');
   }
 
+  /// Closes the native document after registered business work has settled.
+  /// Invalidates business sessions immediately, including late async results.
   Future<void> close() async {
-    if (_isClosed) {
+    if (_isClosed && _pendingSourceOperations == 0) {
       return;
     }
+    _businessRevision++;
+    _businessReady = false;
+    _pendingSourceOperations++;
+    final previous = _sourceOperations;
+    final finished = Completer<void>();
+    _sourceOperations = finished.future;
     try {
-      await _channel.invokeMethod('close');
+      await previous;
+      await _drainBusinessSessions();
+      if (!_isClosed) {
+        await _channel.invokeSpec(CPDFDocumentMethods.close);
+      }
     } finally {
       _isValid = false;
       _isClosed = true;
+      _nativeSourceReady = false;
+      _pendingSourceOperations--;
+      finished.complete();
       _optimizeProgressListener = null;
       if (_optimizeCallHandlerInstalled) {
         _channel.setMethodCallHandler(null);
@@ -1059,7 +1274,10 @@ class CPDFDocument {
   /// ```
   ///
   Future<bool> importWidgets(String xfdfFile) async {
-    return await _channel.invokeMethod('import_widgets', xfdfFile);
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.importWidgets,
+      xfdfFile,
+    );
   }
 
   /// exports the form data from the current PDF document to an XFDF file.
@@ -1069,7 +1287,7 @@ class CPDFDocument {
   /// const exportPath = await controller.document.exportWidgets();
   /// ```
   Future<String> exportWidgets() async {
-    return await _channel.invokeMethod('export_widgets');
+    return await _channel.invokeSpec(CPDFDocumentMethods.exportWidgets);
   }
 
   /// Flatten all pages of the current document.
@@ -1089,9 +1307,9 @@ class CPDFDocument {
   ///
   /// Returns `true` if the flattened document is saved successfully, otherwise `false`.
   Future<bool> flattenAllPages(String savePath, bool fontSubset) async {
-    return await _channel.invokeMethod('flatten_all_pages', {
-      'save_path': savePath,
-      'font_subset': fontSubset,
+    return await _channel.invokeSpec(CPDFDocumentMethods.flattenAllPages, {
+      CPDFChannelKeys.savePath: savePath,
+      CPDFChannelKeys.fontSubset: fontSubset,
     });
   }
 
@@ -1132,11 +1350,11 @@ class CPDFDocument {
     int insertPosition = -1,
     String? password,
   }) async {
-    return await _channel.invokeMethod('import_document', {
-      'file_path': filePath,
-      'pages': pages,
-      'insert_position': insertPosition,
-      'password': password,
+    return await _channel.invokeSpec(CPDFDocumentMethods.importDocument, {
+      CPDFChannelKeys.filePath: filePath,
+      CPDFChannelKeys.pages: pages,
+      CPDFChannelKeys.insertPosition: insertPosition,
+      CPDFChannelKeys.password: password,
     });
   }
 
@@ -1165,10 +1383,10 @@ class CPDFDocument {
     required int pageIndex,
     CPDFPageSize pageSize = CPDFPageSize.a4,
   }) async {
-    return await _channel.invokeMethod('insert_blank_page', {
-      'page_index': pageIndex,
-      'page_width': pageSize.width,
-      'page_height': pageSize.height,
+    return await _channel.invokeSpec(CPDFDocumentMethods.insertBlankPage, {
+      CPDFChannelKeys.pageIndex: pageIndex,
+      CPDFChannelKeys.pageWidth: pageSize.width,
+      CPDFChannelKeys.pageHeight: pageSize.height,
     });
   }
 
@@ -1194,11 +1412,12 @@ class CPDFDocument {
     required String imagePath,
     CPDFPageSize pageSize = CPDFPageSize.a4,
   }) async {
-    return await _channel.invokeMethod('insert_page_with_image_path', {
-      'page_index': pageIndex,
-      'image_path': imagePath,
-      'page_width': pageSize.width,
-      'page_height': pageSize.height,
+    return await _channel
+        .invokeSpec(CPDFDocumentMethods.insertPageWithImagePath, {
+      CPDFChannelKeys.pageIndex: pageIndex,
+      CPDFChannelKeys.imagePath: imagePath,
+      CPDFChannelKeys.pageWidth: pageSize.width,
+      CPDFChannelKeys.pageHeight: pageSize.height,
     });
   }
 
@@ -1223,9 +1442,9 @@ class CPDFDocument {
     required int pageIndex,
     required int insertIndex,
   }) async {
-    return await _channel.invokeMethod('copy_page', {
-      'page_index': pageIndex,
-      'insert_index': insertIndex,
+    return await _channel.invokeSpec(CPDFDocumentMethods.copyPage, {
+      CPDFChannelKeys.pageIndex: pageIndex,
+      CPDFChannelKeys.insertIndex: insertIndex,
     });
   }
 
@@ -1246,9 +1465,9 @@ class CPDFDocument {
   /// bool splitResult = await controller.document.splitDocumentPages(savePath, [0, 1, 2]);
   /// ```
   Future<bool> splitDocumentPages(String savePath, List<int> pages) async {
-    return await _channel.invokeMethod('split_document_pages', {
-      'save_path': savePath,
-      'pages': pages,
+    return await _channel.invokeSpec(CPDFDocumentMethods.splitDocumentPages, {
+      CPDFChannelKeys.savePath: savePath,
+      CPDFChannelKeys.pages: pages,
     });
   }
 
@@ -1293,9 +1512,10 @@ class CPDFDocument {
     required String directoryPath,
     List<int>? pages,
   }) async {
-    final result = await _channel.invokeMethod('extract_images', {
-      'directory_path': directoryPath,
-      if (pages != null) 'pages': pages,
+    final result =
+        await _channel.invokeSpec(CPDFDocumentMethods.extractImages, {
+      CPDFChannelKeys.directoryPath: directoryPath,
+      if (pages != null) CPDFChannelKeys.pages: pages,
     });
     if (result is Map) {
       return CPDFExtractImageResult.fromJson(Map<String, dynamic>.from(result));
@@ -1312,7 +1532,7 @@ class CPDFDocument {
   /// var path = await controller.document.getDocumentPath();
   /// ```
   Future<String> getDocumentPath() async {
-    return await _channel.invokeMethod('get_document_path');
+    return await _channel.invokeSpec(CPDFDocumentMethods.getDocumentPath);
   }
 
   /// Get the page object at the specified index.
@@ -1333,9 +1553,9 @@ class CPDFDocument {
   /// bool result = document.removeAnnotation(annotation);
   /// ```
   Future<bool> removeAnnotation(CPDFAnnotation annotation) async {
-    return await _channel.invokeMethod('remove_annotation', {
-      'page_index': annotation.page,
-      'uuid': annotation.uuid,
+    return await _channel.invokeSpec(CPDFDocumentMethods.removeAnnotation, {
+      CPDFChannelKeys.pageIndex: annotation.page,
+      CPDFChannelKeys.uuid: annotation.uuid,
     });
   }
 
@@ -1367,11 +1587,12 @@ class CPDFDocument {
     required String content,
     String title = '',
   }) async {
-    final result = await _channel.invokeMethod('add_annotation_reply', {
-      'page_index': annotation.page,
-      'uuid': annotation.uuid,
-      'content': content,
-      'title': title,
+    final result =
+        await _channel.invokeSpec(CPDFDocumentMethods.addAnnotationReply, {
+      CPDFChannelKeys.pageIndex: annotation.page,
+      CPDFChannelKeys.uuid: annotation.uuid,
+      CPDFChannelKeys.content: content,
+      CPDFChannelKeys.title: title,
     });
     if (result is Map) {
       return _replyFromJson(Map<String, dynamic>.from(result));
@@ -1403,9 +1624,10 @@ class CPDFDocument {
   Future<List<CPDFReplyAnnotation>> getAnnotationReplies(
     CPDFAnnotation annotation,
   ) async {
-    final result = await _channel.invokeMethod('get_annotation_replies', {
-      'page_index': annotation.page,
-      'uuid': annotation.uuid,
+    final result =
+        await _channel.invokeSpec(CPDFDocumentMethods.getAnnotationReplies, {
+      CPDFChannelKeys.pageIndex: annotation.page,
+      CPDFChannelKeys.uuid: annotation.uuid,
     });
     if (result is List) {
       return result
@@ -1440,10 +1662,11 @@ class CPDFDocument {
     required String content,
     String? title,
   }) async {
-    return await _channel.invokeMethod('update_annotation_reply', {
+    return await _channel
+        .invokeSpec(CPDFDocumentMethods.updateAnnotationReply, {
       ..._annotationIdentityArgs(reply),
-      'content': content,
-      'title': title,
+      CPDFChannelKeys.content: content,
+      CPDFChannelKeys.title: title,
     });
   }
 
@@ -1459,9 +1682,10 @@ class CPDFDocument {
   ///
   /// Since v2.6.8
   Future<bool> removeAnnotationReply(CPDFReplyAnnotation reply) async {
-    return await _channel.invokeMethod('remove_annotation_reply', {
-      ..._annotationIdentityArgs(reply),
-    });
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.removeAnnotationReply,
+      {..._annotationIdentityArgs(reply)},
+    );
   }
 
   /// Removes all plain replies attached to an annotation.
@@ -1478,9 +1702,10 @@ class CPDFDocument {
   ///
   /// Since v2.6.8
   Future<bool> removeAllAnnotationReplies(CPDFAnnotation annotation) async {
-    return await _channel.invokeMethod('remove_all_annotation_replies', {
-      'page_index': annotation.page,
-      'uuid': annotation.uuid,
+    return await _channel
+        .invokeSpec(CPDFDocumentMethods.removeAllAnnotationReplies, {
+      CPDFChannelKeys.pageIndex: annotation.page,
+      CPDFChannelKeys.uuid: annotation.uuid,
     });
   }
 
@@ -1508,9 +1733,10 @@ class CPDFDocument {
     CPDFAnnotation annotation,
     CPDFAnnotationMarkState state,
   ) async {
-    return await _channel.invokeMethod('set_annotation_mark_state', {
+    return await _channel
+        .invokeSpec(CPDFDocumentMethods.setAnnotationMarkState, {
       ..._annotationIdentityArgs(annotation),
-      'mark_state': state.name,
+      CPDFChannelKeys.markState: state.name,
     });
   }
 
@@ -1533,9 +1759,10 @@ class CPDFDocument {
   Future<CPDFAnnotationMarkState> getAnnotationMarkState(
     CPDFAnnotation annotation,
   ) async {
-    final result = await _channel.invokeMethod('get_annotation_mark_state', {
-      ..._annotationIdentityArgs(annotation),
-    });
+    final result = await _channel.invokeSpec(
+      CPDFDocumentMethods.getAnnotationMarkState,
+      {..._annotationIdentityArgs(annotation)},
+    );
     return CPDFAnnotationMarkState.fromString(result as String?);
   }
 
@@ -1563,9 +1790,10 @@ class CPDFDocument {
     CPDFAnnotation annotation,
     CPDFAnnotationReviewState state,
   ) async {
-    return await _channel.invokeMethod('set_annotation_review_state', {
+    return await _channel
+        .invokeSpec(CPDFDocumentMethods.setAnnotationReviewState, {
       ..._annotationIdentityArgs(annotation),
-      'review_state': state.name,
+      CPDFChannelKeys.reviewState: state.name,
     });
   }
 
@@ -1588,23 +1816,24 @@ class CPDFDocument {
   Future<CPDFAnnotationReviewState> getAnnotationReviewState(
     CPDFAnnotation annotation,
   ) async {
-    final result = await _channel.invokeMethod('get_annotation_review_state', {
-      ..._annotationIdentityArgs(annotation),
-    });
+    final result = await _channel.invokeSpec(
+      CPDFDocumentMethods.getAnnotationReviewState,
+      {..._annotationIdentityArgs(annotation)},
+    );
     return CPDFAnnotationReviewState.fromString(result as String?);
   }
 
   Map<String, dynamic> _annotationIdentityArgs(CPDFAnnotation annotation) {
     final args = <String, dynamic>{
-      'page_index': annotation.page,
-      'uuid': annotation.uuid,
+      CPDFChannelKeys.pageIndex: annotation.page,
+      CPDFChannelKeys.uuid: annotation.uuid,
     };
     if (annotation is CPDFReplyAnnotation) {
       final identity = _replyIdentities[annotation];
       args.addAll({
-        'native_id': identity?.nativeId,
-        'reply_key': identity?.replyKey,
-        'parent_uuid': identity?.parentUuid,
+        CPDFChannelKeys.nativeId: identity?.nativeId,
+        CPDFChannelKeys.replyKey: identity?.replyKey,
+        CPDFChannelKeys.parentUuid: identity?.parentUuid,
       });
     }
     return args;
@@ -1631,9 +1860,9 @@ class CPDFDocument {
   /// bool result = document.removeWidget(widget);
   /// ```
   Future<bool> removeWidget(CPDFWidget widget) async {
-    return await _channel.invokeMethod('remove_widget', {
-      'page_index': widget.page,
-      'uuid': widget.uuid,
+    return await _channel.invokeSpec(CPDFDocumentMethods.removeWidget, {
+      CPDFChannelKeys.pageIndex: widget.page,
+      CPDFChannelKeys.uuid: widget.uuid,
     });
   }
 
@@ -1644,7 +1873,9 @@ class CPDFDocument {
   /// CPDFOutline outline = await document.getOutlineRoot();
   /// ```
   Future<CPDFOutline?> getOutlineRoot() async {
-    final result = await _channel.invokeMethod('get_outline_root');
+    final result = await _channel.invokeSpec(
+      CPDFDocumentMethods.getOutlineRoot,
+    );
     if (result is Map) {
       final outlineMap = Map<String, dynamic>.from(result);
       return CPDFOutline.fromJson(outlineMap);
@@ -1659,7 +1890,9 @@ class CPDFDocument {
   /// CPDFOutline? outline = await document.newOutlineRoot();
   /// ```
   Future<CPDFOutline?> newOutlineRoot() async {
-    final result = await _channel.invokeMethod('new_outline_root');
+    final result = await _channel.invokeSpec(
+      CPDFDocumentMethods.newOutlineRoot,
+    );
     if (result is Map) {
       final outlineMap = Map<String, dynamic>.from(result);
       return CPDFOutline.fromJson(outlineMap);
@@ -1689,11 +1922,11 @@ class CPDFDocument {
     required String title,
     required int pageIndex,
   }) async {
-    return await _channel.invokeMethod('add_outline', {
-      'parent_uuid': parentUuid,
-      'insert_index': insertIndex,
-      'title': title,
-      'page_index': pageIndex,
+    return await _channel.invokeSpec(CPDFDocumentMethods.addOutline, {
+      CPDFChannelKeys.parentUuid: parentUuid,
+      CPDFChannelKeys.insertIndex: insertIndex,
+      CPDFChannelKeys.title: title,
+      CPDFChannelKeys.pageIndex: pageIndex,
     });
   }
 
@@ -1705,7 +1938,7 @@ class CPDFDocument {
   /// bool result = await document.removeOutline(outline.uuid);
   /// ```
   Future<bool> removeOutline(String uuid) async {
-    return await _channel.invokeMethod('remove_outline', uuid);
+    return await _channel.invokeSpec(CPDFDocumentMethods.removeOutline, uuid);
   }
 
   /// Updates an existing outline in the current document.
@@ -1726,10 +1959,10 @@ class CPDFDocument {
     required title,
     required pageIndex,
   }) async {
-    return await _channel.invokeMethod('update_outline', {
-      'uuid': uuid,
-      'title': title,
-      'page_index': pageIndex,
+    return await _channel.invokeSpec(CPDFDocumentMethods.updateOutline, {
+      CPDFChannelKeys.uuid: uuid,
+      CPDFChannelKeys.title: title,
+      CPDFChannelKeys.pageIndex: pageIndex,
     });
   }
 
@@ -1761,10 +1994,10 @@ class CPDFDocument {
     required CPDFOutline newParent,
     int insertIndex = -1,
   }) async {
-    return await _channel.invokeMethod('move_to_outline', {
-      'new_parent_uuid': newParent.uuid,
-      'uuid': outline.uuid,
-      'insert_index': insertIndex,
+    return await _channel.invokeSpec(CPDFDocumentMethods.moveToOutline, {
+      CPDFChannelKeys.newParentUuid: newParent.uuid,
+      CPDFChannelKeys.uuid: outline.uuid,
+      CPDFChannelKeys.insertIndex: insertIndex,
     });
   }
 
@@ -1774,7 +2007,9 @@ class CPDFDocument {
   /// List<CPDFBookmark> bookmarks = await document.getBookmarks();
   /// ```
   Future<List<CPDFBookmark>> getBookmarks() async {
-    final bookmarks = await _channel.invokeMethod('get_bookmarks');
+    final bookmarks = await _channel.invokeSpec(
+      CPDFDocumentMethods.getBookmarks,
+    );
     if (bookmarks is! List) return [];
     return bookmarks
         .whereType<Map>()
@@ -1800,7 +2035,10 @@ class CPDFDocument {
   /// bool result = await document.removeBookmark(0);
   /// ```
   Future<bool> removeBookmark(int pageIndex) async {
-    return await _channel.invokeMethod('remove_bookmark', pageIndex);
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.removeBookmark,
+      pageIndex,
+    );
   }
 
   /// Checks if a bookmark exists for the specified page index.
@@ -1812,7 +2050,10 @@ class CPDFDocument {
   /// bool hasBookmark = await document.hasBookmark(0);
   /// ```
   Future<bool> hasBookmark(int pageIndex) async {
-    return await _channel.invokeMethod('has_bookmark', pageIndex);
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.hasBookmark,
+      pageIndex,
+    );
   }
 
   /// Adds a bookmark with the specified title and page index.
@@ -1827,9 +2068,9 @@ class CPDFDocument {
     required String title,
     required int pageIndex,
   }) async {
-    return await _channel.invokeMethod('add_bookmark', {
-      'title': title,
-      'page_index': pageIndex,
+    return await _channel.invokeSpec(CPDFDocumentMethods.addBookmark, {
+      CPDFChannelKeys.title: title,
+      CPDFChannelKeys.pageIndex: pageIndex,
     });
   }
 
@@ -1846,7 +2087,10 @@ class CPDFDocument {
   /// }
   /// ```
   Future<bool> updateBookmark(CPDFBookmark bookmark) async {
-    return await _channel.invokeMethod('update_bookmark', bookmark.toJson());
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.updateBookmark,
+      bookmark.toJson(),
+    );
   }
 
   /// Removes pages at the specified indexes from the document.
@@ -1861,7 +2105,10 @@ class CPDFDocument {
   /// ```
   Future<bool> removePages(List<int> pageIndexes) async {
     if (pageIndexes.isEmpty) return false;
-    return await _channel.invokeMethod('remove_pages', pageIndexes);
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.removePages,
+      pageIndexes,
+    );
   }
 
   /// Moves a page from one index to another within the document.
@@ -1873,9 +2120,9 @@ class CPDFDocument {
   /// bool result = await document.movePage(fromIndex: 0, toIndex: 1);
   /// ```
   Future<bool> movePage({required int fromIndex, required int toIndex}) async {
-    return await _channel.invokeMethod('move_page', {
-      'from_index': fromIndex,
-      'to_index': toIndex,
+    return await _channel.invokeSpec(CPDFDocumentMethods.movePage, {
+      CPDFChannelKeys.fromIndex: fromIndex,
+      CPDFChannelKeys.toIndex: toIndex,
     });
   }
 
@@ -1886,7 +2133,9 @@ class CPDFDocument {
   /// CPDFInfo info = await document.getInfo();
   /// ```
   Future<CPDFInfo> getInfo() async {
-    final result = await _channel.invokeMethod('get_document_info');
+    final result = await _channel.invokeSpec(
+      CPDFDocumentMethods.getDocumentInfo,
+    );
     if (result is Map) {
       final infoMap = Map<String, dynamic>.from(result);
       return CPDFInfo.fromJson(infoMap);
@@ -1901,7 +2150,7 @@ class CPDFDocument {
   /// int majorVersion = await document.getMajorVersion();
   /// ```
   Future<int> getMajorVersion() async {
-    return await _channel.invokeMethod('get_major_version');
+    return await _channel.invokeSpec(CPDFDocumentMethods.getMajorVersion);
   }
 
   /// Gets minor version string of document.
@@ -1910,7 +2159,7 @@ class CPDFDocument {
   /// int minorVersion = await document.getMinorVersion();
   /// ```
   Future<int> getMinorVersion() async {
-    return await _channel.invokeMethod('get_minor_version');
+    return await _channel.invokeSpec(CPDFDocumentMethods.getMinorVersion);
   }
 
   /// Gets permission information of document,
@@ -1920,7 +2169,9 @@ class CPDFDocument {
   /// CPDFDocumentPermissionInfo permissionsInfo = await document.getPermissionsInfo();
   /// ```
   Future<CPDFDocumentPermissionInfo> getPermissionsInfo() async {
-    final result = await _channel.invokeMethod('get_permissions_info');
+    final result = await _channel.invokeSpec(
+      CPDFDocumentMethods.getPermissionsInfo,
+    );
     if (result is Map) {
       final infoMap = Map<String, dynamic>.from(result);
       return CPDFDocumentPermissionInfo.fromJson(infoMap);
@@ -1930,7 +2181,7 @@ class CPDFDocument {
   }
 
   Future<bool> isLocked() async {
-    return await _channel.invokeMethod('is_locked');
+    return await _channel.invokeSpec(CPDFDocumentMethods.isLocked);
   }
 
   /// Gets the text searcher for the document.
@@ -1955,6 +2206,9 @@ class CPDFDocument {
   /// - [drawAnnot] Whether to draw annotations on the rendered page. Default is true. only Android Platform
   /// - [drawForm] Whether to draw form fields on the rendered page. Default is true. only Android Platform
   /// - [compression] The compression format for the rendered image. Default is PNG. only Android Platform
+  /// - [jpegQuality] JPEG encoding quality from 1 to 100. Default is 85. Only
+  ///   used when [compression] is [CPDFPageCompression.jpeg]; PNG ignores it.
+  ///   Since 3.3.0.
   /// example:
   /// ```dart
   /// var pageIndex = 0; // The index of the page to render
@@ -1969,15 +2223,21 @@ class CPDFDocument {
     bool drawAnnot = true,
     bool drawForm = true,
     CPDFPageCompression compression = CPDFPageCompression.png,
+    int jpegQuality = 85,
   }) async {
-    final result = await _channel.invokeMethod('render_page', {
-      'page_index': pageIndex,
-      'width': width,
-      'height': height,
-      'background_color': backgroundColor.toHex(),
-      'draw_annot': drawAnnot,
-      'draw_form': drawForm,
-      'compression': compression.name,
+    if (jpegQuality < 1 || jpegQuality > 100) {
+      throw ArgumentError.value(
+          jpegQuality, 'jpegQuality', 'Must be between 1 and 100.');
+    }
+    final result = await _channel.invokeSpec(CPDFDocumentMethods.renderPage, {
+      CPDFChannelKeys.pageIndex: pageIndex,
+      CPDFChannelKeys.width: width,
+      CPDFChannelKeys.height: height,
+      CPDFChannelKeys.backgroundColor: backgroundColor.toHex(),
+      CPDFChannelKeys.drawAnnot: drawAnnot,
+      CPDFChannelKeys.drawForm: drawForm,
+      CPDFChannelKeys.compression: compression.name,
+      CPDFChannelKeys.jpegQuality: jpegQuality,
     });
     if (result is Uint8List) {
       return result;
@@ -2013,10 +2273,11 @@ class CPDFDocument {
     CPDFAnnotationRenderOptions options = const CPDFAnnotationRenderOptions(),
   }) async {
     options.validate();
-    final result = await _channel.invokeMethod('render_annotation_appearance', {
-      'page_index': annotation.page,
-      'uuid': annotation.uuid,
-      'options': options.toJson(),
+    final result = await _channel
+        .invokeSpec(CPDFDocumentMethods.renderAnnotationAppearance, {
+      CPDFChannelKeys.pageIndex: annotation.page,
+      CPDFChannelKeys.uuid: annotation.uuid,
+      CPDFChannelKeys.options: options.toJson(),
     });
     if (result is Uint8List) {
       return result;
@@ -2038,9 +2299,10 @@ class CPDFDocument {
   /// Size pageSize = await document.getPageSize(0);
   /// ```
   Future<Size> getPageSize(int pageIndex) async {
-    final result = await _channel.invokeMethod<Map>('get_page_size', {
-      'page_index': pageIndex,
-    });
+    final result = await _channel.invokeSpec<Map>(
+      CPDFDocumentMethods.getPageSize,
+      {CPDFChannelKeys.pageIndex: pageIndex},
+    );
 
     if (result == null || result['width'] == null || result['height'] == null) {
       throw Exception('Invalid page size result');
@@ -2052,6 +2314,26 @@ class CPDFDocument {
     );
   }
 
+  /// Reads the effective CropBox and clockwise rotation for [pageIndex].
+  /// Native Android/iOS only. Coordinates are unscaled PDF page units.
+  /// Throws [ArgumentError] for negative pages, [FormatException] for malformed
+  /// native metrics, or [PlatformException] for unavailable/failed native APIs.
+  /// Use the returned mapping for rotated visible-page points and rectangles.
+  /// **Since:** 3.3.0
+  Future<CPDFPageCoordinateSpace> getPageCoordinateSpace(int pageIndex) async {
+    if (pageIndex < 0) {
+      throw ArgumentError.value(pageIndex, 'pageIndex');
+    }
+    final result = await _channel.invokeSpec(
+      CPDFDocumentMethods.getPageCoordinateSpace,
+      pageIndex,
+    );
+    if (result is! Map) {
+      throw const FormatException('Invalid page coordinate space.');
+    }
+    return CPDFPageCoordinateSpace.fromJson(Map<String, dynamic>.from(result));
+  }
+
   /// Updates an annotation on the document.
   ///
   /// **example:**
@@ -2060,11 +2342,25 @@ class CPDFDocument {
   /// List<CPDFAnnotation> annotations = await page.getAnnotations();
   /// bool result = await document.updateAnnotation(annotations[0]);
   /// ```
-  Future<bool> updateAnnotation(CPDFAnnotation annotation) async {
-    return await _channel.invokeMethod('update_annotation', {
-      'page_index': annotation.page,
-      'uuid': annotation.uuid,
-      'data': annotation.toJson(),
+  /// When [contentsOnly] is true, sends only the contents to the native SDK;
+  /// author, geometry and style setters are not replayed from the snapshot.
+  /// Native appearance bounds may still follow SDK behavior. Shared document
+  /// sessions use this mode after checking permissions and handle identity.
+  /// The default preserves the legacy full-property update contract.
+  /// Contents-only mode rejects invalid locators with [ArgumentError]; missing
+  /// native objects raise [PlatformException], and rejected setters return false.
+  /// **Since (contentsOnly):** 3.3.0
+  Future<bool> updateAnnotation(CPDFAnnotation annotation,
+      {bool contentsOnly = false}) async {
+    if (contentsOnly && (annotation.page < 0 || annotation.uuid.isEmpty)) {
+      throw ArgumentError('A valid page and annotation identity are required.');
+    }
+    return await _channel.invokeSpec(CPDFDocumentMethods.updateAnnotation, {
+      CPDFChannelKeys.pageIndex: annotation.page,
+      CPDFChannelKeys.uuid: annotation.uuid,
+      CPDFChannelKeys.data:
+          contentsOnly ? {'content': annotation.content} : annotation.toJson(),
+      if (contentsOnly) CPDFChannelKeys.contentsOnly: true,
     });
   }
 
@@ -2077,7 +2373,7 @@ class CPDFDocument {
   /// Throws [ArgumentError] when the annotation does not identify a native
   /// redaction. Native application failures are reported as [PlatformException].
   Future<void> applyRedaction(CPDFRedactAnnotation annotation) async {
-    //TODO: iOS 端应用密文存在问题 redmine(https://pms.kdan.cc/issues/31668)
+    // TODO: Applying redactions on iOS has a known issue.
     if (annotation.uuid.isEmpty) {
       throw ArgumentError.value(
         annotation.uuid,
@@ -2092,15 +2388,15 @@ class CPDFDocument {
         'The page index must not be negative.',
       );
     }
-    await _channel.invokeMethod<void>('apply_redaction', {
-      'page_index': annotation.page,
-      'uuid': annotation.uuid,
+    await _channel.invokeSpec<void>(CPDFDocumentMethods.applyRedaction, {
+      CPDFChannelKeys.pageIndex: annotation.page,
+      CPDFChannelKeys.uuid: annotation.uuid,
     });
   }
 
   /// Permanently applies every redaction annotation in the document.
   Future<void> applyRedactions() async {
-    await _channel.invokeMethod<void>('apply_redactions');
+    await _channel.invokeSpec<void>(CPDFDocumentMethods.applyRedactions);
   }
 
   /// Returns the digital signatures currently embedded in the document.
@@ -2117,7 +2413,9 @@ class CPDFDocument {
   /// }
   /// ```
   Future<List<CPDFDigitalSignatureInfo>> getDigitalSignatures() async {
-    final rawList = await _channel.invokeMethod('get_digital_signatures');
+    final rawList = await _channel.invokeSpec(
+      CPDFDocumentMethods.getDigitalSignatures,
+    );
     if (rawList is! List) return <CPDFDigitalSignatureInfo>[];
     return rawList
         .whereType<Map>()
@@ -2149,9 +2447,9 @@ class CPDFDocument {
     if (signatureIndex < 0) {
       throw RangeError.value(signatureIndex, 'signatureIndex');
     }
-    final rawResult = await _channel.invokeMethod<Map<Object?, Object?>>(
-      'verify_digital_signature',
-      <String, dynamic>{'signature_index': signatureIndex},
+    final rawResult = await _channel.invokeSpec<Map<Object?, Object?>>(
+      CPDFDocumentMethods.verifyDigitalSignature,
+      <String, dynamic>{CPDFChannelKeys.signatureIndex: signatureIndex},
     );
     if (rawResult == null) {
       throw StateError('Digital signature verification returned no result.');
@@ -2184,55 +2482,21 @@ class CPDFDocument {
     String outputPath,
     CPDFDigitalSignatureConfig config,
   ) async {
-    if (widget.uuid.isEmpty) {
-      throw ArgumentError.value(
-        widget.uuid,
-        'widget.uuid',
-        'A native signature widget UUID is required.',
-      );
+    final violations = CPDFSignatureRules.checkWriteSignature(
+      widgetUuid: widget.uuid,
+      widgetPage: widget.page,
+      outputPath: outputPath,
+      config: config,
+    );
+    if (violations.isNotEmpty) {
+      throw violations.first.toArgumentError();
     }
-    if (widget.page < 0) {
-      throw ArgumentError.value(
-        widget.page,
-        'widget.page',
-        'The page index must not be negative.',
-      );
-    }
-    if (outputPath.isEmpty) {
-      throw ArgumentError.value(
-        outputPath,
-        'outputPath',
-        'An output path is required.',
-      );
-    }
-    if (config.certificatePath.isEmpty) {
-      throw ArgumentError.value(
-        config.certificatePath,
-        'config.certificatePath',
-        'A certificate path is required.',
-      );
-    }
-    if (config.password.isEmpty) {
-      throw ArgumentError.value(
-        config.password,
-        'config.password',
-        'A certificate password is required.',
-      );
-    }
-    final timestampServerUrl = config.timestampServerUrl;
-    if (timestampServerUrl != null &&
-        !_isTimestampServerUrl(timestampServerUrl)) {
-      throw ArgumentError.value(
-        timestampServerUrl,
-        'config.timestampServerUrl',
-        'The timestamp server URL must be an http or https URL.',
-      );
-    }
-    final result = await _channel.invokeMethod<bool>('write_signature', {
-      'page_index': widget.page,
-      'uuid': widget.uuid,
-      'output_path': outputPath,
-      'config': config.toJson(),
+    final result =
+        await _channel.invokeSpec<bool>(CPDFDocumentMethods.writeSignature, {
+      CPDFChannelKeys.pageIndex: widget.page,
+      CPDFChannelKeys.uuid: widget.uuid,
+      CPDFChannelKeys.outputPath: outputPath,
+      CPDFChannelKeys.config: config.toJson(),
     });
     return result ?? false;
   }
@@ -2252,8 +2516,8 @@ class CPDFDocument {
   ///
   /// Since 3.2.0.
   Future<CPDFLtvReadiness> getLtvReadiness() async {
-    final rawResult = await _channel.invokeMethod<Map<Object?, Object?>>(
-      'get_ltv_readiness',
+    final rawResult = await _channel.invokeSpec<Map<Object?, Object?>>(
+      CPDFDocumentMethods.getLtvReadiness,
     );
     if (rawResult == null) {
       throw StateError('LTV readiness assessment returned no result.');
@@ -2294,46 +2558,16 @@ class CPDFDocument {
     String outputPath,
     CPDFSignatureLtvOptions options,
   ) async {
-    if (outputPath.isEmpty) {
-      throw ArgumentError.value(
-        outputPath,
-        'outputPath',
-        'An output path is required.',
-      );
+    final violations =
+        CPDFSignatureRules.checkLtv(outputPath: outputPath, options: options);
+    if (violations.isNotEmpty) {
+      throw violations.first.toArgumentError();
     }
-    if (options.trustedCertificatePath.isEmpty) {
-      throw ArgumentError.value(
-        options.trustedCertificatePath,
-        'options.trustedCertificatePath',
-        'A trusted certificate path is required.',
-      );
-    }
-    if (options.appendDocumentTimestamp) {
-      final timestampServerUrl = options.timestampServerUrl;
-      if (timestampServerUrl == null ||
-          !_isTimestampServerUrl(timestampServerUrl)) {
-        throw ArgumentError.value(
-          timestampServerUrl,
-          'options.timestampServerUrl',
-          'An http or https timestamp server URL is required.',
-        );
-      }
-      final timestampOutputPath = options.timestampOutputPath;
-      if (timestampOutputPath == null ||
-          timestampOutputPath.isEmpty ||
-          timestampOutputPath == outputPath) {
-        throw ArgumentError.value(
-          timestampOutputPath,
-          'options.timestampOutputPath',
-          'A timestamp output path different from outputPath is required.',
-        );
-      }
-    }
-    final rawResult = await _channel.invokeMethod<Map<Object?, Object?>>(
-      'add_signature_ltv',
+    final rawResult = await _channel.invokeSpec<Map<Object?, Object?>>(
+      CPDFDocumentMethods.addSignatureLtv,
       <String, dynamic>{
-        'output_path': outputPath,
-        'options': options.toJson(),
+        CPDFChannelKeys.outputPath: outputPath,
+        CPDFChannelKeys.options: options.toJson(),
       },
     );
     if (rawResult == null) {
@@ -2342,13 +2576,6 @@ class CPDFDocument {
     return CPDFSignatureLtvResult.fromJson(
       Map<String, dynamic>.from(rawResult),
     );
-  }
-
-  bool _isTimestampServerUrl(String value) {
-    final uri = Uri.tryParse(value);
-    return uri != null &&
-        (uri.scheme == 'http' || uri.scheme == 'https') &&
-        uri.host.isNotEmpty;
   }
 
   /// Updates a widget on the document.
@@ -2372,11 +2599,42 @@ class CPDFDocument {
   ///
   /// bool result = await document.updateWidget(widget);
   /// ```
-  Future<bool> updateWidget(CPDFWidget widget) async {
-    return await _channel.invokeMethod('update_widget', {
-      'page_index': widget.page,
-      'uuid': widget.uuid,
-      'data': widget.toJson(),
+  /// With [valueOnly], sends only the typed field value. Native handlers do not
+  /// replay fonts, colors, bounds or choice options. Supports text, checkbox,
+  /// radio and single-choice widgets. Invalid identities/types/indices throw
+  /// [ArgumentError]; native rejection returns false. The caller remains
+  /// responsible for document permissions and application validation.
+  /// **Since (valueOnly):** 3.3.0
+  Future<bool> updateWidget(CPDFWidget widget, {bool valueOnly = false}) async {
+    // isRequired is read-only: it is reported by native, never written back.
+    final json = widget.toWritableJson();
+    Map<String, dynamic> data = json;
+    if (valueOnly) {
+      if (widget.page < 0 || widget.uuid.isEmpty) {
+        throw ArgumentError('A valid field page and identity are required.');
+      }
+      data = switch (widget.type) {
+        CPDFFormType.textField => {'text': json['text']},
+        CPDFFormType.checkBox || CPDFFormType.radioButton => {
+            'isChecked': json['isChecked']
+          },
+        CPDFFormType.comboBox || CPDFFormType.listBox => {
+            'selectItemAtIndex': json['selectItemAtIndex']
+          },
+        _ => throw ArgumentError('This field has no supported editable value.'),
+      };
+      if (data.values.single == null ||
+          (data.containsKey('selectItemAtIndex') &&
+              (data.values.single is! int ||
+                  (data.values.single as int) < 0))) {
+        throw ArgumentError('Invalid field value.');
+      }
+    }
+    return await _channel.invokeSpec(CPDFDocumentMethods.updateWidget, {
+      CPDFChannelKeys.pageIndex: widget.page,
+      CPDFChannelKeys.uuid: widget.uuid,
+      CPDFChannelKeys.data: data,
+      if (valueOnly) CPDFChannelKeys.valueOnly: true,
     });
   }
 
@@ -2396,10 +2654,11 @@ class CPDFDocument {
     CPDFSignatureWidget signatureWidget,
     String imagePath,
   ) async {
-    return await _channel.invokeMethod('add_widget_image_signature', {
-      'page_index': signatureWidget.page,
-      'uuid': signatureWidget.uuid,
-      'image_path': imagePath,
+    return await _channel
+        .invokeSpec(CPDFDocumentMethods.addWidgetImageSignature, {
+      CPDFChannelKeys.pageIndex: signatureWidget.page,
+      CPDFChannelKeys.uuid: signatureWidget.uuid,
+      CPDFChannelKeys.imagePath: imagePath,
     });
   }
 
@@ -2416,10 +2675,10 @@ class CPDFDocument {
   /// document.removeEditArea(editArea);
   /// ```
   Future<bool> removeEditArea(CPDFEditArea editArea) async {
-    return await _channel.invokeMethod('remove_edit_area', {
-      'page_index': editArea.page,
-      'uuid': editArea.uuid,
-      'type': editArea.type.name,
+    return await _channel.invokeSpec(CPDFDocumentMethods.removeEditArea, {
+      CPDFChannelKeys.pageIndex: editArea.page,
+      CPDFChannelKeys.uuid: editArea.uuid,
+      CPDFChannelKeys.type: editArea.type.name,
     });
   }
 
@@ -2442,8 +2701,8 @@ class CPDFDocument {
     List<Map<String, dynamic>> annotationsData = await Future.wait(
       annotations.map(_serializeAnnotation),
     );
-    return await _channel.invokeMethod('add_annotations', {
-      'annotations': annotationsData,
+    return await _channel.invokeSpec(CPDFDocumentMethods.addAnnotations, {
+      CPDFChannelKeys.annotations: annotationsData,
     });
   }
 
@@ -2555,8 +2814,10 @@ class CPDFDocument {
   /// ```
   Future<bool> addWidgets(List<CPDFWidget> widgets) async {
     List<Map<String, dynamic>> widgetsData =
-        widgets.map((e) => e.toJson()).toList();
-    return await _channel.invokeMethod('add_widgets', {'widgets': widgetsData});
+        widgets.map((e) => e.toWritableJson()).toList();
+    return await _channel.invokeSpec(CPDFDocumentMethods.addWidgets, {
+      CPDFChannelKeys.widgets: widgetsData,
+    });
   }
 
   /// Inserts a new text area on the specified page.
@@ -2616,13 +2877,13 @@ class CPDFDocument {
         'createNewTextArea() is only supported on Android platform.',
       );
     }
-    return await _channel.invokeMethod('create_new_text_area', {
-      'page_index': pageIndex,
-      'content': content,
-      'x': offset.dx,
-      'y': offset.dy,
-      'max_width': maxWidth,
-      'attr': attr.toJson(),
+    return await _channel.invokeSpec(CPDFDocumentMethods.createNewTextArea, {
+      CPDFChannelKeys.pageIndex: pageIndex,
+      CPDFChannelKeys.content: content,
+      CPDFChannelKeys.x: offset.dx,
+      CPDFChannelKeys.y: offset.dy,
+      CPDFChannelKeys.maxWidth: maxWidth,
+      CPDFChannelKeys.attr: attr.toJson(),
     });
   }
 
@@ -2690,12 +2951,12 @@ class CPDFDocument {
       );
     }
     try {
-      return await _channel.invokeMethod('create_new_image_area', {
-        'page_index': pageIndex,
-        'image_data': imageData.toJson(),
-        'x': offset.dx,
-        'y': offset.dy,
-        'width': width,
+      return await _channel.invokeSpec(CPDFDocumentMethods.createNewImageArea, {
+        CPDFChannelKeys.pageIndex: pageIndex,
+        CPDFChannelKeys.imageData: imageData.toJson(),
+        CPDFChannelKeys.x: offset.dx,
+        CPDFChannelKeys.y: offset.dy,
+        CPDFChannelKeys.width: width,
       });
     } on PlatformException catch (e) {
       debugPrint('Error creating image area: ${e.message}');

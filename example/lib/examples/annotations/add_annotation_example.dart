@@ -188,7 +188,8 @@ class _AddAnnotationPageState extends ExampleBaseState<_AddAnnotationPage> {
         page: 0,
         title: 'Highlight',
         content: 'Highlight annotation',
-        rect: const CPDFRectF(left: 133.67, top: 757.79, right: 238.41, bottom: 745.06),
+        rect: const CPDFRectF(
+            left: 133.67, top: 757.79, right: 238.41, bottom: 745.06),
         markedText: 'Annotations',
         color: Colors.yellow,
         alpha: 200,
@@ -198,7 +199,8 @@ class _AddAnnotationPageState extends ExampleBaseState<_AddAnnotationPage> {
         page: 0,
         title: 'Underline',
         content: 'Underline annotation',
-        rect: const CPDFRectF(left: 133.67, top: 704.22, right: 252.91, bottom: 692.05),
+        rect: const CPDFRectF(
+            left: 133.67, top: 704.22, right: 252.91, bottom: 692.05),
         markedText: 'Annotate and share',
         color: Colors.deepOrange,
         alpha: 200,

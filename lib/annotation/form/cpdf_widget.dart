@@ -8,6 +8,7 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:compdfkit_flutter/annotation/form/cpdf_widget_fields.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 
 import '../../util/cpdf_rectf.dart';
@@ -38,11 +39,32 @@ class CPDFWidget {
   String title;
   final int page;
   final String uuid;
+
+  /// SDK-reported creation time; null when unavailable.
+  /// The current iOS SDK dependency has no public creation-time getter; on iOS,
+  /// this field retains the legacy modification-time fallback for 3.2.1
+  /// compatibility. Prefer [modifyDate] when reading modification timestamps.
   final DateTime? createDate;
+
+  /// SDK-reported last modification time, independent of [createDate].
+  /// Null when the backend does not expose a reliable modification timestamp.
+  /// Browser Web 2.9.4 does not report this timestamp through its public snapshot.
+  /// **Since:** 3.3.0
+  final DateTime? modifyDate;
   final CPDFRectF rect;
   Color borderColor;
   Color fillColor;
   double borderWidth;
+
+  /// SDK-reported read-only state; null when the backend cannot report it.
+  /// **Since:** 3.3.0
+  final bool? isReadOnly;
+
+  /// Whether the bridge obtained a usable value from the current SDK field.
+  /// Null means availability was not reported; false means the read was unavailable.
+  /// This is not a validation result or a guarantee of saved-file persistence.
+  /// **Since:** 3.3.0
+  final bool? isValueKnown;
 
   /// Whether the form field is marked as required (PDF field flag `Ff` bit 2).
   ///
@@ -52,6 +74,11 @@ class CPDFWidget {
   /// themselves before submitting a form. It defaults to `false` when the
   /// flag is absent or cannot be read. Push buttons may carry the flag, but
   /// it has no practical meaning for them.
+  ///
+  /// Neither platform reads it from a write payload, so `updateWidget`,
+  /// `addWidgets` and `showWidgetPropertiesView` leave it out of what they
+  /// send. [toJson] still reports it to keep the serialized shape stable.
+  /// See [CPDFWidgetFields.readOnlyKeys].
   ///
   /// Since: 3.2.1
   final bool isRequired;
@@ -63,41 +90,64 @@ class CPDFWidget {
     required this.rect,
     this.uuid = '',
     this.createDate,
+    this.modifyDate,
     required this.borderColor,
     required this.fillColor,
     this.borderWidth = 0,
+    this.isReadOnly,
+    this.isValueKnown,
     this.isRequired = false,
   });
 
+  /// Builds the common part of a widget from already parsed [fields].
+  ///
+  /// The concrete widgets use it so that the common keys are parsed in one
+  /// place, [CPDFWidgetFields.fromJson]. [type] overrides the parsed type for
+  /// widgets whose type is fixed.
+  ///
+  /// Since v3.3.0
+  CPDFWidget.fromFields(CPDFWidgetFields fields, {CPDFFormType? type})
+      : type = type ?? fields.type,
+        title = fields.title,
+        page = fields.page,
+        uuid = fields.uuid,
+        createDate = fields.createDate,
+        modifyDate = fields.modifyDate,
+        rect = fields.rect,
+        borderColor = fields.borderColor,
+        fillColor = fields.fillColor,
+        borderWidth = fields.borderWidth,
+        isReadOnly = fields.isReadOnly,
+        isValueKnown = fields.isValueKnown,
+        isRequired = fields.isRequired;
+
   factory CPDFWidget.fromJson(Map<String, dynamic> json) {
-    return CPDFWidget(
-      type: CPDFFormType.fromString(json['type']),
-      title: json['title'] ?? '',
-      page: json['page'] ?? 0,
-      uuid: json['uuid'] ?? '',
-      createDate: json['createDate'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(json['createDate'])
-          : null,
-      rect: CPDFRectF.fromJson(Map<String, dynamic>.from(json['rect'] ?? {})),
-      borderColor: HexColor.fromHex(json['borderColor'] ?? '#000000'),
-      fillColor: HexColor.fromHex(json['fillColor'] ?? '#000000'),
-      borderWidth: (json['borderWidth'] as num?)?.toDouble() ?? 0.0,
-      isRequired: json['isRequired'] == true,
-    );
+    return CPDFWidget.fromFields(CPDFWidgetFields.fromJson(json));
   }
 
   Map<String, dynamic> toJson() => {
-        'type': type.name,
-        'title': title,
-        'page': page,
-        'uuid': uuid,
-        'createDate': createDate?.millisecondsSinceEpoch,
-        'rect': rect.toJson(),
-        'borderColor': borderColor.toHex(),
-        'fillColor': fillColor.toHex(),
-        'borderWidth': borderWidth,
-        'isRequired': isRequired,
+        CPDFWidgetFields.keyType: type.name,
+        CPDFWidgetFields.keyTitle: title,
+        CPDFWidgetFields.keyPage: page,
+        CPDFWidgetFields.keyUuid: uuid,
+        CPDFWidgetFields.keyCreateDate: createDate?.millisecondsSinceEpoch,
+        CPDFWidgetFields.keyModifyDate: modifyDate?.millisecondsSinceEpoch,
+        CPDFWidgetFields.keyRect: rect.toJson(),
+        CPDFWidgetFields.keyBorderColor: borderColor.toHex(),
+        CPDFWidgetFields.keyFillColor: fillColor.toHex(),
+        CPDFWidgetFields.keyBorderWidth: borderWidth,
+        if (isReadOnly != null) CPDFWidgetFields.keyIsReadOnly: isReadOnly,
+        if (isValueKnown != null)
+          CPDFWidgetFields.keyIsValueKnown: isValueKnown,
+        CPDFWidgetFields.keyIsRequired: isRequired,
       };
+
+  /// The payload sent when this widget is written to the native document:
+  /// [toJson] without the read-only keys such as `isRequired`.
+  ///
+  /// Since v3.3.0
+  Map<String, dynamic> toWritableJson() =>
+      CPDFWidgetFields.writablePayload(toJson());
 
   @override
   String toString() => jsonEncode(toJson());

@@ -9,6 +9,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.utils;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import com.compdfkit.core.document.CPDFDestination;
 import com.compdfkit.core.document.CPDFDocument;
 import com.compdfkit.core.document.CPDFOutline;
@@ -57,7 +58,13 @@ public class CPDFOutlineJsonUtil {
         if (actionMap != null) {
             map.put("action", actionMap);
         }
-        Map<String, Object> destinationMap = getDestinationMap(outline.getDestination());
+        CPDFDestination destination = outline.getDestination();
+        // SDK 2.6.9 returns a page -1 sentinel for URI/actionless outlines.
+        // It is not a GoTo destination and must not overwrite the real action.
+        Map<String, Object> destinationMap = destination != null
+                && destination.getPageIndex() >= 0
+                && destination.getPageIndex() < document.getPageCount()
+                ? getDestinationMap(destination) : null;
         if (destinationMap != null) {
             map.put("destination", destinationMap);
             Map<String, Object> gotoMap = new HashMap<>();
@@ -118,10 +125,10 @@ public class CPDFOutlineJsonUtil {
     }
 
     public static boolean addOutline(CPDFDocument document, MethodCall call) {
-        String parentUUid = call.argument("parent_uuid");
-        int insertIndex = call.argument("insert_index");
-        String title = call.argument("title");
-        int pageIndex = call.argument("page_index");
+        String parentUUid = call.argument(Keys.PARENT_UUID);
+        int insertIndex = call.argument(Keys.INSERT_INDEX);
+        String title = call.argument(Keys.TITLE);
+        int pageIndex = call.argument(Keys.PAGE_INDEX);
         CPDFOutline parentOutline = findOutlineByUUid(document.getOutlineRoot(), parentUUid);
         if (parentOutline == null) {
             return false;

@@ -1,10 +1,12 @@
 ## CPDFConfiguration Descriptions
 
-This document outlines the UI configurations and PDF properties that can be defined when using the ComPDFKit PDF mobile SDK, including cross-platform support for React Native and Flutter, for opening PDF views. While the method for modifying configurations may vary across platforms due to different programming languages, the parameters remain consistent.
+For Browser Web, use `CPDFWebViewerConfiguration`. The mobile configuration described below does not configure WebViewer.
+
+This document outlines the UI configurations and PDF properties that can be defined when using the ComPDF PDF mobile SDK, including cross-platform support for React Native and Flutter, for opening PDF views. While the method for modifying configurations may vary across platforms due to different programming languages, the parameters remain consistent.
 
 This configuration is only effective when you are using the default PDF view interfaces provided by the **ComPDFKit_Tools** module on **Android** and **iOS** platforms. **React Native** and **Flutter** already include the **ComPDFKit_Tools** module by default.
 
-* **Android:** `CPDFDocumentActivity`、`CPDFDocumentFragment`
+* **Android:** `CPDFDocumentActivity`, `CPDFDocumentFragment`
 * **iOS:** `CPDFCPDFViewController`
 
 ### Usage Examples
@@ -317,7 +319,7 @@ Configure annotation-related settings, such as enabling types displayed in the a
 | colorAlpha  | int    | 128                                                   | Opacity of the fill color and border color<br />Range: 0~255         |
 | borderWidth | int    | 2                                                     | Width of the border<br />Value range: 1~10                           |
 | borderStyle | obj    | {<br /> "style": "solid",<br /> "dashGap": 8.0<br />} | Border style:`dashed` or `solid`                                 |
-| style       | string | solid                                                 | `dashed`，`solid`                                                |
+| style       | string | solid                                                 | `dashed`, `solid`                                                |
 | dashGap     | double | 8.0                                                   | Dashed gap, only style=`dashed` is valid.<br />value range:0.0~8.0 |
 
 * circle
@@ -372,7 +374,7 @@ Configure annotation-related settings, such as enabling types displayed in the a
 | Name           | Type    | Example   | Description                                                                               |
 | -------------- | ------- | --------- | ----------------------------------------------------------------------------------------- |
 | fontColor      | string  | "#1460F3" | text color                                                                                |
-| fontColorAlpha | int     | 255       | text color opacity.<br />value range：0~255                                               |
+| fontColorAlpha | int     | 255       | text color opacity.<br />value range: 0~255                                               |
 | fontSize       | int     | 30        | font size`<br>`value range:1~100                                                        |
 | isBold         | boolean | false     | Whether the font is bold.                                                                 |
 | isItalic       | boolean | false     | Is the font italicized.                                                                   |
@@ -509,7 +511,7 @@ Switch to content editing mode to edit text and images. This configuration optio
 | Name           | Type    | Example   | Description                                                                               |
 | -------------- | ------- | --------- | ----------------------------------------------------------------------------------------- |
 | fontColor      | string  | "#1460F3" | text color                                                                                |
-| fontColorAlpha | int     | 255       | text color opacity.<br />value range：0~255                                               |
+| fontColorAlpha | int     | 255       | text color opacity.<br />value range: 0~255                                               |
 | fontSize       | int     | 30        | font size`<br>`value range:1~100                                                        |
 | isBold         | boolean | false     | Whether the font is bold.                                                                 |
 | isItalic       | boolean | false     | Is the font italicized.                                                                   |
@@ -836,7 +838,7 @@ This section is used to configure the types of forms enabled in the view's botto
 
 | Name                    | Type                | Example                                                                         | Description                                                                                                                                                                      |
 | ----------------------- | ------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| themeMode               | CPDFThemeMode       | light                                                                           | Set the view theme style, support `light`, `dark`, `system`, the default is `light` theme<br />**ComPDFKit SDK for Flutter:** => 2.0.2<br />Only Android Platform. |
+| themeMode               | CPDFThemeMode       | light                                                                           | Set the view theme style, support `light`, `dark`, `system`, the default is `light` theme<br />**ComPDF SDK for Flutter:** => 2.0.2<br />Only Android Platform. |
 | fileSaveExtraFontSubset | boolean             | true                                                                            | When saving a document, whether to save the used font set together with the document.                                                                                            |
 | watermark               | CPDFWatermarkConfig |                                                                                 | Watermark configuration when opening the Add Watermark view                                                                                                                      |
 | thumbnail               | CPDFThumbnail       | {   "title" : "",<br />"backgroundColor": "",  <br /> "editMode" : true <br />} |                                                                                                                                                                                  |

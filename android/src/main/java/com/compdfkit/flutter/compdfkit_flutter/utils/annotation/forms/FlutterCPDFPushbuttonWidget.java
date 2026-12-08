@@ -36,10 +36,16 @@ public class FlutterCPDFPushbuttonWidget extends FlutterCPDFBaseWidget {
   }
 
   @Override
+  protected WidgetType widgetType() {
+    return WidgetType.Widget_PushButton;
+  }
+
+  @Override
   public void covert(CPDFWidget widget, HashMap<String, Object> map) {
     CPDFPushbuttonWidget pushbuttonWidget = (CPDFPushbuttonWidget) widget;
-    map.put("type", "pushButton");
-    map.put("buttonTitle", pushbuttonWidget.getButtonTitle());
+    String caption = pushbuttonWidget.getButtonTitle();
+    map.put("buttonTitle", caption);
+    map.put("isCaptionKnown", caption != null);
     CPDFAction action = pushbuttonWidget.getButtonAction();
     if (action != null){
       Map<String, Object> actionMap = new HashMap<>();

@@ -199,7 +199,9 @@ class _OptionCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: isSelected ? colors.primaryContainer.withValues(alpha: 0.5) : null,
+            color: isSelected
+                ? colors.primaryContainer.withValues(alpha: 0.5)
+                : null,
             border: Border.all(
               color: isSelected
                   ? colors.primary
@@ -215,11 +217,15 @@ class _OptionCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: isSelected ? colors.primaryContainer : colors.surfaceContainerHighest,
+                  color: isSelected
+                      ? colors.primaryContainer
+                      : colors.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
-                  isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+                  isSelected
+                      ? Icons.check_circle
+                      : Icons.radio_button_unchecked,
                   color: isSelected ? colors.primary : colors.onSurfaceVariant,
                   size: 22,
                 ),
@@ -233,11 +239,14 @@ class _OptionCard extends StatelessWidget {
                     Text(
                       option.text,
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                            color: isSelected ? colors.primary : colors.onSurface,
+                            fontWeight:
+                                isSelected ? FontWeight.w600 : FontWeight.w500,
+                            color:
+                                isSelected ? colors.primary : colors.onSurface,
                           ),
                     ),
-                    if (option.value.isNotEmpty && option.value != option.text) ...[
+                    if (option.value.isNotEmpty &&
+                        option.value != option.text) ...[
                       const SizedBox(height: 2),
                       Text(
                         option.value,

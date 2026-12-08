@@ -25,8 +25,14 @@ class CPDFGoToAction extends CPDFAction {
   CPDFGoToAction({required this.pageIndex})
       : super(actionType: CPDFActionType.goTo);
 
+  /// Reads either the legacy pageIndex or Android's nested destination page.
+  /// Explicit pageIndex takes precedence; absent targets retain the legacy 0.
   factory CPDFGoToAction.fromJson(Map<String, dynamic> json) {
-    return CPDFGoToAction(pageIndex: json["pageIndex"] ?? 0);
+    final destination = json['destination'];
+    return CPDFGoToAction(
+        pageIndex: json['pageIndex'] ??
+            (destination is Map ? destination['pageIndex'] : null) ??
+            0);
   }
 
   @override

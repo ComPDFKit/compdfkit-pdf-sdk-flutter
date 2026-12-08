@@ -35,6 +35,16 @@ class CPDFInkAnnotation extends CPDFAnnotation {
 
   double borderWidth;
 
+  /// Ordered strokes, each containing ordered `[x, y]` points.
+  /// Browser Web snapshots use the visible page's top-left origin and preserve
+  /// stroke boundaries. The SDK may expand [rect] by half the stroke width when
+  /// saving; use these points rather than rect to reconstruct the drawing.
+  /// Web SDK 2.9.4 also expands the persisted rect by half the stroke width on
+  /// each XFDF import, even across repeated PDF reopens, while points remain
+  /// unchanged. The snapshot reports the SDK rect; the bridge does not hide
+  /// this drift. Full Ink bounds fidelity is not verified for XFDF exchange.
+  /// Null means geometry is unavailable. Rotated/cropped-page coordinates need
+  /// separate platform verification before use in a creation workflow.
   final List<List<List<double>>>? inkPath;
 
   CPDFInkAnnotation({
@@ -43,6 +53,7 @@ class CPDFInkAnnotation extends CPDFAnnotation {
     super.content,
     super.uuid = '',
     super.createDate,
+    super.modifyDate,
     super.markState,
     super.reviewState,
     super.rect = const CPDFRectF(left: 0, top: 0, right: 0, bottom: 0),
@@ -78,6 +89,7 @@ class CPDFInkAnnotation extends CPDFAnnotation {
         content: common.content,
         uuid: common.uuid,
         createDate: common.createDate,
+        modifyDate: common.modifyDate,
         markState: common.markState,
         reviewState: common.reviewState,
         rect: common.rect,

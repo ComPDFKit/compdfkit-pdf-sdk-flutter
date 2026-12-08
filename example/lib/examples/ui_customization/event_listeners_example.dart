@@ -127,15 +127,19 @@ class _EventListenersPageState extends ExampleBaseState<_EventListenersPage> {
     controller.addEventListener(
         CPDFEvent.formFieldsCreated, _onFormFieldCreated);
 
-    controller.addEventListener(CPDFEvent.pencilDrawingCompleted, (event) => {
-      debugPrint('Pencil drawing completed: ${event.runtimeType}'),
-      printJsonString(jsonEncode(event)),
-    });
+    controller.addEventListener(
+        CPDFEvent.pencilDrawingCompleted,
+        (event) => {
+              debugPrint('Pencil drawing completed: ${event.runtimeType}'),
+              printJsonString(jsonEncode(event)),
+            });
 
-    controller.addEventListener(CPDFEvent.pencilDrawingDiscarded, (event) => {
-      debugPrint('Pencil drawing Discarded: ${event.runtimeType}'),
-      printJsonString(jsonEncode(event)),
-    });
+    controller.addEventListener(
+        CPDFEvent.pencilDrawingDiscarded,
+        (event) => {
+              debugPrint('Pencil drawing Discarded: ${event.runtimeType}'),
+              printJsonString(jsonEncode(event)),
+            });
   }
 
   @override

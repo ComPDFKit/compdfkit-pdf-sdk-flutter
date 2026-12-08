@@ -27,8 +27,10 @@ import 'annotation_reply_thread_sheet.dart';
 /// - [CPDFDocument.updateAnnotationReply]
 /// - [CPDFDocument.removeAnnotationReply]
 /// - [CPDFDocument.removeAllAnnotationReplies]
-/// - [CPDFDocument.setAnnotationMarkState]
-/// - [CPDFDocument.setAnnotationReviewState]
+/// - `CPDFDocumentAnnotationManager.setMarkState` for the parent annotation
+/// - [CPDFDocument.setAnnotationMarkState] for legacy reply-specific states
+/// - `CPDFDocumentAnnotationManager.setReviewState` for the parent annotation
+/// - [CPDFDocument.setAnnotationReviewState] for legacy reply-specific states
 class AnnotationReplyExample extends StatelessWidget {
   /// Constructor.
   const AnnotationReplyExample({super.key});

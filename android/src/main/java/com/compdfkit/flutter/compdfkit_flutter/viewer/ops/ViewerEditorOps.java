@@ -20,6 +20,7 @@ import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.Ch
 
 import com.compdfkit.core.edit.CPDFEditManager;
 import com.compdfkit.core.annotation.form.CPDFWidget.WidgetType;
+import com.compdfkit.flutter.compdfkit_flutter.utils.annotation.forms.CPDFFormTypes;
 import com.compdfkit.tools.common.pdf.CPDFConfigurationUtils;
 import com.compdfkit.tools.common.pdf.CPDFDocumentFragment;
 import com.compdfkit.ui.reader.CPDFReaderView;
@@ -100,23 +101,6 @@ public final class ViewerEditorOps {
     }
 
     private static String getFormMode(CPDFReaderView readerView) {
-        switch (readerView.getCurrentFocusedFormType()) {
-            case Widget_TextField:
-                return "textField";
-            case Widget_CheckBox:
-                return "checkBox";
-            case Widget_RadioButton:
-                return "radioButton";
-            case Widget_ListBox:
-                return "listBox";
-            case Widget_ComboBox:
-                return "comboBox";
-            case Widget_PushButton:
-                return "pushButton";
-            case Widget_SignatureFields:
-                return "signaturesFields";
-            default:
-                return "unknown";
-        }
+        return CPDFFormTypes.toName(readerView.getCurrentFocusedFormType());
     }
 }

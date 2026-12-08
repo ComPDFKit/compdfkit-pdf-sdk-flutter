@@ -27,7 +27,7 @@ class CPDFAction {
       case CPDFActionType.uri:
         return CPDFUriAction.fromJson(json);
       case CPDFActionType.named:
-        return CPDFNamedAction.fromJson(json);  
+        return CPDFNamedAction.fromJson(json);
       default:
         return CPDFAction(actionType: actionType);
     }

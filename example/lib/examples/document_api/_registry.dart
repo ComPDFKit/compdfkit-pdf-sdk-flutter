@@ -107,7 +107,7 @@ final CategoryInfo documentApiCategory = CategoryInfo(
     ),
     ExampleItem(
       title: 'Optimize Document',
-      description: 'Compress and optimize a document (Android only)',
+      description: 'Compress and optimize a document (Android and iOS)',
       routeType: ExampleRouteType.pageBuilder,
       pageBuilder: (context) => const OptimizeDocumentExample(),
       visual: const ExampleVisual(
@@ -118,7 +118,7 @@ final CategoryInfo documentApiCategory = CategoryInfo(
     ),
     ExampleItem(
       title: 'PDF Standard',
-      description: 'Detect and convert the PDF standard (Android only)',
+      description: 'Detect and convert the PDF standard (Android and iOS)',
       routeType: ExampleRouteType.pageBuilder,
       pageBuilder: (context) => const PdfStandardExample(),
       visual: const ExampleVisual(

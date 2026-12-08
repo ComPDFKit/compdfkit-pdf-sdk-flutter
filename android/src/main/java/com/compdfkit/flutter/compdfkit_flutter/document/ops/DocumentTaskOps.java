@@ -34,16 +34,20 @@ public final class DocumentTaskOps {
     }
 
     public static void saveAsAsync(@NonNull CPDFDocumentContext context, @NonNull String savePath,
-            boolean removeSecurity, boolean fontSubset,
+            boolean removeSecurity, boolean fontSubset, boolean preserveSource,
             @NonNull MethodChannel.Result result) {
         CPDFDocument document = context.requireDocument();
+        if (preserveSource && context.getPdfView() != null) {
+            context.getPdfView().exitEditMode();
+        }
         CThreadPoolUtils.getInstance().executeIO(() -> {
             try {
-                boolean saveResult = DocumentSaveOps.saveAs(context, savePath, removeSecurity,
-                        fontSubset);
+                boolean saveResult = preserveSource
+                        ? DocumentSaveOps.saveCopy(context, savePath)
+                        : DocumentSaveOps.saveAs(context, savePath, removeSecurity, fontSubset);
                 CThreadPoolUtils.getInstance().executeMain(() -> {
                     try {
-                        if (document.shouleReloadDocument()) {
+                        if (!preserveSource && document.shouleReloadDocument()) {
                             document.reload();
                             CPDFReaderView readerView = context.getReaderView();
                             if (readerView != null) {
@@ -54,7 +58,7 @@ public final class DocumentTaskOps {
                     }
                     result.success(saveResult);
                 });
-            } catch (CPDFDocumentException e) {
+            } catch (CPDFDocumentException | java.io.IOException e) {
                 result.error("SAVE_FAIL",
                         "The current saved directory is: " + savePath
                                 + ", please make sure you have write permission to this directory",

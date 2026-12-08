@@ -10,6 +10,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.utils;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import android.content.Context;
 import androidx.annotation.Nullable;
 import com.compdfkit.core.document.CPDFDocument;
@@ -65,8 +66,8 @@ public class CPDFSearchUtil {
   public static void selection(Context context, @Nullable CPDFViewCtrl pdfView, CPDFDocument document,
       MethodCall call) {
     ITextSearcher iTextSearcher = getTextSearcher(context, pdfView, document);
-    int pageIndex = call.argument("page_index");
-    int textRangeIndex = call.argument("text_range_index");
+    int pageIndex = call.argument(Keys.PAGE_INDEX);
+    int textRangeIndex = call.argument(Keys.TEXT_RANGE_INDEX);
     iTextSearcher.searchBegin(pageIndex, textRangeIndex);
     CPDFReaderView readerView = getReaderView(pdfView);
     if (readerView != null) {
@@ -84,9 +85,9 @@ public class CPDFSearchUtil {
   }
 
   public static String getText(CPDFDocument document, MethodCall call) {
-    int pageIndex = call.argument("page_index");
-    int location = call.argument("location");
-    int length = call.argument("length");
+    int pageIndex = call.argument(Keys.PAGE_INDEX);
+    int location = call.argument(Keys.LOCATION);
+    int length = call.argument(Keys.LENGTH);
     CPDFPage page = document.pageAtIndex(pageIndex);
     CPDFTextPage textPage = page.getTextPage();
     CPDFTextRange range = new CPDFTextRange(location, length);

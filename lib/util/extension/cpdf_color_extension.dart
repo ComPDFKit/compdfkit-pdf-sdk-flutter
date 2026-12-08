@@ -13,13 +13,15 @@ import 'package:flutter/material.dart';
 /// toHex: Colors.white.toHex() => '#FFFFFFFF'
 /// formHex: '#FFFFFF' => Colors.white
 extension HexColor on Color {
+  /// Returns the 32-bit ARGB integer value of this color, compatible with
+  /// Flutter 3.22+ (before `Color.toARGB32` was introduced in Flutter 3.27).
+  // ignore: deprecated_member_use
+  int toCompatArgb32() => value;
+
   /// Colors.white.toHex() => '#FFFFFFFF'
   String toHex({bool leadingHashSign = true}) {
-    final hexA = (a * 255).round().toRadixString(16).padLeft(2, '0');
-    final hexR = (r * 255).round().toRadixString(16).padLeft(2, '0');
-    final hexG = (g * 255).round().toRadixString(16).padLeft(2, '0');
-    final hexB = (b * 255).round().toRadixString(16).padLeft(2, '0');
-    return '${leadingHashSign ? '#' : ''}$hexA$hexR$hexG$hexB';
+    final hex = toCompatArgb32().toRadixString(16).padLeft(8, '0');
+    return '${leadingHashSign ? '#' : ''}$hex';
   }
 
   /// formHex: '#FFFFFF' => Colors.white

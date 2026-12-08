@@ -1,3 +1,46 @@
+## 3.3.0
+
+### New Features
+
+1. Added support for ComPDF SDK for iOS V3.3.0.
+2. Added support for ComPDF SDK for Android V3.3.0.
+3. Added Flutter Web support with ComPDF WebViewer 3.0.0, including PDF loading from URLs and in-memory data.
+4. Added cross-platform unified reader entry points (`compdfkit_unified.dart`, `CPDFReaderWidget.unified`) and document session APIs (`CPDFDocumentSession`) to provide consistent reader control and document business abstractions across Android, iOS, and Web.
+5. Added Web reader APIs for page navigation, zoom, rotation, page layout, text search, and outline navigation, along with configuration options for the toolbar, sidebar, interface language, and read-only mode.
+6. Added Web annotation APIs for creating and updating annotations, adding plain-text replies, reading and updating review and mark states, importing and exporting annotations in XFDF format, and exporting annotated PDFs.
+7. Added Web form APIs for reading form fields and read-only states, and updating the values of text fields, checkboxes, radio buttons, and single-choice list or combo boxes.
+8. Added `CPDFWebViewerException` to distinguish Web reader errors such as document load failures, password requirements, and permission denials.
+9. Added `CPDFAnnotationType.polygon`, fallback models for unrecognized annotations and form fields (`CPDFUnknownAnnotation`, `CPDFUnknownWidget`), and the `modifyDate` property on annotations and form widgets.
+10. Added native document and reader enhancements, including `CPDFDocument.saveCopy`, `CPDFDocument.getPageCoordinateSpace`, `CPDFReaderWidget.onError`, and optional `updateAnnotation(contentsOnly: true)`, `updateWidget(valueOnly: true)`, and `getWidgets(strict: true)` modes.
+11. Raised the minimum supported versions to Flutter 3.24.0 and Dart 3.4.0, and added `flutter_web_plugins` and `web: ^1.0.0` dependencies.
+12. Migrated iOS native SDK integration to Swift Package Manager (SwiftPM) and removed CocoaPods support.
+
+### Issues Addressed
+
+1. Fixed timezone conversion inaccuracies when parsing annotation and reply dates on Android.
+2. Fixed an issue on Android where an outline entry with an invalid target page could overwrite its original action.
+3. Fixed an issue on iOS where supplying an owner password for an encrypted PDF with an empty user password did not verify editing permissions.
+4. Fixed an issue on iOS where updating certain form field values did not synchronize the document modification state (`hasChange`).
+5. Fixed an issue on iOS where the FreeText annotation font color key was inconsistent with the Dart layer.
+6. Fixed potential channel identifier collisions when creating standalone document instances in rapid succession, as well as state desynchronization during concurrent document reopen, compression, or PDF standard conversion operations.
+7. Removed Flutter 3.27-only `Color` API usage to ensure compilation compatibility with Flutter 3.24 and later.
+8. Fixed a potential crash on Android when document image type detection and page rendering execute concurrently.
+9. Fixed an issue on Android where the text searcher could continue accessing invalid text data after a page text object was closed or reloaded.
+10. Fixed a potential infinite recursion crash on Android when reading PDF outlines containing circular references.
+11. Fixed a crash on Android when signature verification reports contained Chinese signature field names.
+12. Fixed image export failures, undo failures after text replacement, and several memory leaks during content editing on iOS.
+13. Fixed issues on iOS with reading options and determining the selected index in combo box and list box form fields.
+14. Fixed lost transparency in image watermarks and dark edges in semi-transparent document background images on iOS.
+15. Fixed an issue on iOS where saving reported success without permission to change security settings, as well as potential crashes in some certificate operations and UI hangs during timestamp requests.
+
+### Upgrade Notes (from 3.2.1)
+
+1. **Minimum SDK requirements raised:** Dart SDK `>=3.4.0 <4.0.0` and Flutter `>=3.24.0` (previously Dart `>=3.0.5` and Flutter `>=3.3.0`).
+2. **iOS now requires Swift Package Manager (Breaking Change):** CocoaPods support (`compdfkit_flutter.podspec`) has been removed. Ensure SwiftPM is enabled in Flutter (enabled by default in Flutter 3.44+, or run `flutter config --enable-swift-package-manager` on Flutter 3.24–3.43). Existing projects upgrading from 3.2.x must remove any manual `pod 'ComPDFKit'` and `pod 'ComPDFKit_Tools'` entries from `ios/Podfile` to avoid duplicate-link (`Multiple commands produce`) build errors.
+3. **New Web plugin dependencies:** Added `flutter_web_plugins` and `web: ^1.0.0`. Projects with third-party packages pinned to `web: ^0.5.x` should upgrade those packages before upgrading.
+4. **Exhaustive switch on `CPDFAnnotationType`:** Added `CPDFAnnotationType.polygon`; exhaustive `switch` statements without a default branch must handle the new enum value.
+5. **Unrecognized annotation/widget fallback types:** `CPDFAnnotationRegistry.fromJson` and `CPDFWidgetRegistry.fromJson` now return `CPDFUnknownAnnotation` / `CPDFUnknownWidget` subclasses instead of base `CPDFAnnotation` / `CPDFWidget` for unrecognized types.
+
 ## 3.2.1
 
 ### New Features

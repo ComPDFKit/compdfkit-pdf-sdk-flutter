@@ -64,15 +64,17 @@ class CPDFDocumentPageThumbnailRenderer implements CPDFPageThumbnailRenderer {
 
   @override
   Future<Uint8List> render(CPDFPageThumbnailKey key) {
+    final request = key.renderRequest;
     return _withDocument(key.source, (document) {
       return document.renderPage(
-        pageIndex: key.pageIndex,
-        width: key.width,
-        height: key.height,
-        backgroundColor: key.options.backgroundColor,
-        drawAnnot: key.options.drawAnnot,
-        drawForm: key.options.drawForm,
-        compression: key.options.compression,
+        pageIndex: request.pageIndex,
+        width: request.width,
+        height: request.height,
+        backgroundColor: request.backgroundColor,
+        drawAnnot: request.drawAnnot,
+        drawForm: request.drawForm,
+        compression: request.compression,
+        jpegQuality: request.jpegQuality,
       );
     });
   }

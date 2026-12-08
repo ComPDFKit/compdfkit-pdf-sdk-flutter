@@ -75,7 +75,7 @@ class _ApiFormCreationModePageState extends State<_ApiFormCreationModePage> {
     ),
     readerViewConfig: CPDFReaderViewConfig(
       linkHighlight: PreferencesService.highlightLink,
-      formFieldHighlight: PreferencesService.highlightForm, 
+      formFieldHighlight: PreferencesService.highlightForm,
     ),
   );
 

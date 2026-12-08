@@ -9,6 +9,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.document.ops;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import android.graphics.Color;
 import android.graphics.RectF;
 import android.text.TextUtils;
@@ -62,9 +63,9 @@ public final class DocumentBatesOps {
 
     @SuppressWarnings("unchecked")
     private static String apply(MethodCall call, CPDFBates bates) {
-        String pages = call.argument("pages");
-        Map<String, Object> margin = call.argument("margin");
-        List<Map<String, Object>> slots = call.argument("slots");
+        String pages = call.argument(Keys.PAGES);
+        Map<String, Object> margin = call.argument(Keys.MARGIN);
+        List<Map<String, Object>> slots = call.argument(Keys.SLOTS);
         if (TextUtils.isEmpty(pages) || margin == null || slots == null || slots.isEmpty()) {
             return "Bates payload is invalid.";
         }
@@ -77,8 +78,8 @@ public final class DocumentBatesOps {
         }
         bates.setPages(pages);
         bates.setMargin(left.floatValue(), top.floatValue(), right.floatValue(), bottom.floatValue());
-        bates.setPageOffset(intValue(call.argument("page_offset"), 0));
-        bates.setRules(intValue(call.argument("rule"), 2));
+        bates.setPageOffset(intValue(call.argument(Keys.PAGE_OFFSET), 0));
+        bates.setRules(intValue(call.argument(Keys.RULE), 2));
         for (int index = 0; index < 6; index++) bates.setText(index, "");
         for (Map<String, Object> slot : slots) {
             int index = positionIndex(slot.get("position"));

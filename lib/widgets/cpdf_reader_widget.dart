@@ -8,6 +8,8 @@
 import 'dart:io';
 
 import 'package:compdfkit_flutter/configuration/cpdf_configuration.dart';
+import 'package:compdfkit_flutter/platform/cpdf_native_reader_backend.dart';
+import 'package:compdfkit_flutter/platform/cpdf_reader_platform.dart';
 import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -92,6 +94,28 @@ class CPDFReaderWidget extends StatefulWidget {
 
   final CPDFOnInterceptWidgetActionCallback? onInterceptWidgetActionCallback;
 
+  /// Reports a failed wait for the native reader to become ready.
+  /// Does not receive document-operation failures or Flutter PlatformView
+  /// creation errors. The original error is retained; no success callback runs.
+  /// **Since:** 3.3.0
+  final ValueChanged<Object>? onError;
+
+  /// Typed variant of [onInterceptAnnotationActionCallback].
+  ///
+  /// Both callbacks may be set; the untyped one runs first.
+  ///
+  /// Since 3.3.0.
+  final CPDFOnTypedInterceptAnnotationActionCallback?
+      onTypedInterceptAnnotationActionCallback;
+
+  /// Typed variant of [onInterceptWidgetActionCallback].
+  ///
+  /// Both callbacks may be set; the untyped one runs first.
+  ///
+  /// Since 3.3.0.
+  final CPDFOnTypedInterceptWidgetActionCallback?
+      onTypedInterceptWidgetActionCallback;
+
   /// init callback
   const CPDFReaderWidget(
       {Key? key,
@@ -116,11 +140,65 @@ class CPDFReaderWidget extends StatefulWidget {
       this.onAnnotationCreationPreparedCallback,
       this.onCustomContextMenuItemTappedCallback,
       this.onInterceptAnnotationActionCallback,
-      this.onInterceptWidgetActionCallback})
+      this.onInterceptWidgetActionCallback,
+      this.onError,
+      this.onTypedInterceptAnnotationActionCallback,
+      this.onTypedInterceptWidgetActionCallback})
       : super(key: key);
+
+  /// Creates the compatibility unified entry point for Native platforms.
+  ///
+  /// The common document, onCreated and onError parameters are also available
+  /// from `compdfkit_web.dart`; the selected library supplies the backend.
+  /// Platform-specific configuration types and supported sources still differ.
+  /// [onError] reports native reader readiness failures; Web also reports its
+  /// initialization and runtime errors. Operation futures retain their errors.
+  ///
+  /// Example:
+  /// ```dart
+  /// CPDFReaderWidget.unified(
+  ///   document: CPDFReaderDocumentSource.file('/tmp/sample.pdf'),
+  ///   configuration: CPDFConfiguration(),
+  ///   onCreated: (controller) async {
+  ///     await controller.nextPage();
+  ///   },
+  /// )
+  /// ```
+  CPDFReaderWidget.unified({
+    Key? key,
+    required CPDFReaderDocumentSource document,
+    String? password,
+    CPDFConfiguration? configuration,
+    int pageIndex = 0,
+    required CPDFUnifiedReaderCreatedCallback onCreated,
+    bool useHybridComposition = false,
+    ValueChanged<Object>? onError,
+  }) : this(
+          key: key,
+          document: _nativeDocumentPath(document),
+          password: password,
+          configuration: configuration ?? CPDFConfiguration(),
+          pageIndex: pageIndex,
+          useHybridComposition: useHybridComposition,
+          onError: onError,
+          onCreated: (controller) => onCreated(
+            CPDFReaderController(CPDFNativeReaderBackend(controller)),
+          ),
+        );
 
   @override
   State<CPDFReaderWidget> createState() => _CPDFReaderWidgetState();
+}
+
+String _nativeDocumentPath(CPDFReaderDocumentSource source) {
+  if (source case CPDFFileDocumentSource(:final value)) {
+    return value;
+  }
+  throw ArgumentError.value(
+    source,
+    'document',
+    'Native unified readers require a file document source.',
+  );
 }
 
 class _CPDFReaderWidgetState extends State<CPDFReaderWidget> {
@@ -154,6 +232,9 @@ class _CPDFReaderWidgetState extends State<CPDFReaderWidget> {
                     creationParams: creationParams,
                     creationParamsCodec: const StandardMessageCodec(),
                     layoutDirection: TextDirection.ltr,
+                    onFocus: () {
+                      params.onFocusChanged(true);
+                    },
                   )
                 : PlatformViewsService.initSurfaceAndroidView(
                     id: params.id,
@@ -161,6 +242,9 @@ class _CPDFReaderWidgetState extends State<CPDFReaderWidget> {
                     creationParams: creationParams,
                     creationParamsCodec: const StandardMessageCodec(),
                     layoutDirection: TextDirection.ltr,
+                    onFocus: () {
+                      params.onFocusChanged(true);
+                    },
                   );
             return creation
               ..addOnPlatformViewCreatedListener(params.onPlatformViewCreated)
@@ -208,14 +292,20 @@ class _CPDFReaderWidgetState extends State<CPDFReaderWidget> {
             widget.onCustomContextMenuItemTappedCallback,
         onInterceptAnnotationActionCallback:
             widget.onInterceptAnnotationActionCallback,
-        onInterceptWidgetActionCallback:
-            widget.onInterceptWidgetActionCallback);
+        onInterceptWidgetActionCallback: widget.onInterceptWidgetActionCallback,
+        onTypedInterceptAnnotationActionCallback:
+            widget.onTypedInterceptAnnotationActionCallback,
+        onTypedInterceptWidgetActionCallback:
+            widget.onTypedInterceptWidgetActionCallback);
 
     _controller = controller;
     try {
       await controller.ready;
     } catch (e) {
       debugPrint('ComPDFKit-Flutter: CPDFReaderWidget ready error: $e');
+      if (mounted && _controller == controller) {
+        widget.onError?.call(e);
+      }
       return;
     }
 

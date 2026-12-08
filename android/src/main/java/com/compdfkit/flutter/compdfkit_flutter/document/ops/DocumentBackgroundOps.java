@@ -9,6 +9,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.document.ops;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import android.graphics.Color;
 import android.text.TextUtils;
 
@@ -79,19 +80,19 @@ public final class DocumentBackgroundOps {
     }
 
     private static String apply(MethodCall call, CPDFBackground background) {
-        String pages = call.argument("pages");
-        String type = call.argument("type");
-        Number opacity = call.argument("opacity");
-        Number scale = call.argument("scale");
-        Number rotation = call.argument("rotation");
-        Number horizontalOffset = call.argument("horizontal_offset");
-        Number verticalOffset = call.argument("vertical_offset");
-        Boolean allowView = call.argument("allow_view");
-        Boolean allowPrint = call.argument("allow_print");
+        String pages = call.argument(Keys.PAGES);
+        String type = call.argument(Keys.TYPE);
+        Number opacity = call.argument(Keys.OPACITY);
+        Number scale = call.argument(Keys.SCALE);
+        Number rotation = call.argument(Keys.ROTATION);
+        Number horizontalOffset = call.argument(Keys.HORIZONTAL_OFFSET);
+        Number verticalOffset = call.argument(Keys.VERTICAL_OFFSET);
+        Boolean allowView = call.argument(Keys.ALLOW_VIEW);
+        Boolean allowPrint = call.argument(Keys.ALLOW_PRINT);
         CPDFBackgroundAlign horizontalAlignment = parseHorizontalAlignment(
-                call.argument("horizontal_alignment"));
+                call.argument(Keys.HORIZONTAL_ALIGNMENT));
         CPDFBackgroundAlign verticalAlignment = parseVerticalAlignment(
-                call.argument("vertical_alignment"));
+                call.argument(Keys.VERTICAL_ALIGNMENT));
 
         if (TextUtils.isEmpty(pages) || type == null || opacity == null || scale == null
                 || rotation == null || horizontalOffset == null || verticalOffset == null
@@ -113,7 +114,7 @@ public final class DocumentBackgroundOps {
         success = background.setAllowsPrint(allowPrint) && success;
 
         if ("color".equals(type)) {
-            String color = call.argument("color");
+            String color = call.argument(Keys.COLOR);
             if (TextUtils.isEmpty(color)) {
                 return "A color background requires color.";
             }
@@ -124,7 +125,7 @@ public final class DocumentBackgroundOps {
                 return "Background color is invalid.";
             }
         } else if ("image".equals(type)) {
-            String imagePath = call.argument("image_path");
+            String imagePath = call.argument(Keys.IMAGE_PATH);
             if (TextUtils.isEmpty(imagePath) || !new File(imagePath).isFile()) {
                 return "Background image_path does not exist.";
             }

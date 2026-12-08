@@ -10,6 +10,11 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.plugin;
 
+import com.compdfkit.flutter.compdfkit_flutter.bridge.CPDFArgumentException;
+import com.compdfkit.flutter.compdfkit_flutter.bridge.CPDFCallDecoder;
+import com.compdfkit.flutter.compdfkit_flutter.bridge.CPDFMethodSpec;
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.ViewerSpecs;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.ANNOTATIONS_VISIBLE;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.ANNOTATION_CAN_REDO;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.ANNOTATION_CAN_UNDO;
@@ -137,6 +142,8 @@ public class CPDFViewCtrlPlugin extends BaseMethodChannelPlugin implements CPDFC
 
     private final CPDFViewContext viewContext;
 
+    private int lastReportedPageIndex = -1;
+
     public CPDFViewCtrlPlugin(Context context, BinaryMessenger binaryMessenger, int viewId) {
         super(context, binaryMessenger);
 
@@ -152,6 +159,7 @@ public class CPDFViewCtrlPlugin extends BaseMethodChannelPlugin implements CPDFC
         this.documentFragment = documentFragment;
         viewContext.attachDocumentFragment(documentFragment);
         this.documentFragment.setInitListener((pdfView) -> {
+            lastReportedPageIndex = -1;
             viewContext.getDocumentPlugin().setReaderView(pdfView);
             viewContext.attachPdfView(pdfView);
             ViewerEventDispatcher.dispatch(methodChannel, "onDocumentIsReady", null);
@@ -159,7 +167,12 @@ public class CPDFViewCtrlPlugin extends BaseMethodChannelPlugin implements CPDFC
                 @Override
                 public void onMoveToChild(int pageIndex) {
                     super.onMoveToChild(pageIndex);
-                    io.flutter.Log.e("ComPDFKit", "onMoveToChild:" + pageIndex);
+                    // Filter consecutive duplicate page callbacks and avoid synchronous main-thread
+                    // Log.e to reduce main-thread overhead during fast scrolling.
+                    if (pageIndex == lastReportedPageIndex) {
+                        return;
+                    }
+                    lastReportedPageIndex = pageIndex;
                     Map<String, Object> map = new HashMap<>();
                     map.put("pageIndex", pageIndex);
                     ViewerEventDispatcher.dispatch(methodChannel, "onPageChanged", map);
@@ -335,6 +348,7 @@ public class CPDFViewCtrlPlugin extends BaseMethodChannelPlugin implements CPDFC
             viewContext.getDocumentPlugin().unregister();
         }
         documentFragment = null;
+        lastReportedPageIndex = -1;
         super.unregister();
     }
 
@@ -356,6 +370,17 @@ public class CPDFViewCtrlPlugin extends BaseMethodChannelPlugin implements CPDFC
             Log.e(LOG_TAG,
                     "CPDFViewCtrlFlutter:onMethodCall: documentFragment is Null return not implemented.");
             result.notImplemented();
+        }
+        CPDFMethodSpec spec = ViewerSpecs.find(call.method);
+        if (spec == null) {
+            result.notImplemented();
+            return;
+        }
+        try {
+            CPDFCallDecoder.decode(call, spec);
+        } catch (CPDFArgumentException e) {
+            CPDFCallDecoder.reportError(result, e);
+            return;
         }
         CPDFViewCtrl pdfView = documentFragment.pdfView;
         CPDFReaderView readerView = pdfView.getCPdfReaderView();
@@ -380,9 +405,9 @@ public class CPDFViewCtrlPlugin extends BaseMethodChannelPlugin implements CPDFC
         }
         switch (call.method) {
             case SET_DISPLAY_PAGE_INDEX: {
-                int pageIndex = call.argument("pageIndex");
+                int pageIndex = call.argument(Keys.VIEWER_PAGE_INDEX);
 
-                List<Map<String, Object>> rectList = call.argument("rectList");
+                List<Map<String, Object>> rectList = call.argument(Keys.RECT_LIST);
                 if (rectList != null && rectList.size() > 0) {
                     List<RectF> androidRectList = new ArrayList<>();
                     for (Map<String, Object> rectMap : rectList) {

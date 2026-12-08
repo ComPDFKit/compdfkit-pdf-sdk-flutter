@@ -74,7 +74,6 @@ class _UiStyleCustomizationPageState
         annotationsConfig: CPDFAnnotationsConfig(
           annotationAuthor: PreferencesService.documentAuthor,
         ),
-        
         readerViewConfig: CPDFReaderViewConfig(
           linkHighlight: PreferencesService.highlightLink,
           formFieldHighlight: PreferencesService.highlightForm,

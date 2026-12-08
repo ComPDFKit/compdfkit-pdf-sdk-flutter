@@ -5,6 +5,7 @@
 // UNAUTHORIZED REPRODUCTION OR DISTRIBUTION IS SUBJECT TO CIVIL AND CRIMINAL PENALTIES.
 // This notice may not be removed from this file.
 
+import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/thumbnail/cpdf_page_thumbnail_options.dart';
 import 'package:compdfkit_flutter/thumbnail/cpdf_page_thumbnail_source.dart';
 import 'package:flutter/material.dart';
@@ -43,19 +44,46 @@ class CPDFPageThumbnailKey {
     required this.options,
   });
 
+  /// Native render parameters for this key.
+  ///
+  /// [cacheKey] is derived from the same request, so the cache identity
+  /// changes exactly when the rendered output can change.
+  CPDFPageThumbnailRenderRequest get renderRequest {
+    return CPDFPageThumbnailRenderRequest(
+      pageIndex: pageIndex,
+      width: width,
+      height: height,
+      backgroundColor: options.backgroundColor,
+      drawAnnot: options.drawAnnot,
+      drawForm: options.drawForm,
+      compression: options.compression,
+      jpegQuality: options.jpegQuality,
+    );
+  }
+
+  /// Version of the [cacheKey] format.
+  ///
+  /// Version 1 keys (3.2.x and earlier) contained `jpegQuality`, but the
+  /// native encoder always used quality 85, so their cached JPEG bytes do not
+  /// match the requested quality. Bumping the version makes those entries
+  /// unreachable instead of serving them for a new request.
+  static const int cacheKeyVersion = 2;
+
   /// String used by in-flight maps and disk cache files.
   String get cacheKey {
+    final request = renderRequest;
     return [
+      'v$cacheKeyVersion',
       sourceScope,
-      pageIndex,
-      width,
-      height,
+      request.pageIndex,
+      request.width,
+      request.height,
       rotation,
-      _colorToArgb(options.backgroundColor),
-      options.drawAnnot ? 1 : 0,
-      options.drawForm ? 1 : 0,
-      options.compression.name,
-      options.jpegQuality,
+      _colorToArgb(request.backgroundColor),
+      request.drawAnnot ? 1 : 0,
+      request.drawForm ? 1 : 0,
+      request.compression.name,
+      if (request.usesJpegQuality) request.jpegQuality,
     ].join('_');
   }
 
@@ -83,15 +111,57 @@ class CPDFPageThumbnailKey {
   }
 
   String _hash(String value) {
-    const int offsetBasis = 0xcbf29ce484222325;
-    const int prime = 0x00000100000001b3;
-    const int mask = 0xFFFFFFFFFFFFFFFF;
+    final offsetBasis = BigInt.parse('cbf29ce484222325', radix: 16);
+    final prime = BigInt.parse('00000100000001b3', radix: 16);
+    final mask = BigInt.parse('ffffffffffffffff', radix: 16);
 
-    int hash = offsetBasis;
+    var hash = offsetBasis;
     for (final unit in value.codeUnits) {
-      hash ^= unit;
+      hash ^= BigInt.from(unit);
       hash = (hash * prime) & mask;
     }
     return hash.toRadixString(16).padLeft(16, '0');
   }
+}
+
+/// Parameters passed to `CPDFDocument.renderPage` for one thumbnail.
+class CPDFPageThumbnailRenderRequest {
+  /// Page index.
+  final int pageIndex;
+
+  /// Render width in pixels.
+  final int width;
+
+  /// Render height in pixels.
+  final int height;
+
+  /// Background color used by the native page renderer.
+  final Color backgroundColor;
+
+  /// Whether annotations are drawn.
+  final bool drawAnnot;
+
+  /// Whether form widgets are drawn.
+  final bool drawForm;
+
+  /// Encoded image format.
+  final CPDFPageCompression compression;
+
+  /// JPEG quality from 1 to 100. Only used for [CPDFPageCompression.jpeg].
+  final int jpegQuality;
+
+  /// Creates a render request.
+  const CPDFPageThumbnailRenderRequest({
+    required this.pageIndex,
+    required this.width,
+    required this.height,
+    required this.backgroundColor,
+    required this.drawAnnot,
+    required this.drawForm,
+    required this.compression,
+    required this.jpegQuality,
+  });
+
+  /// Whether [jpegQuality] affects the encoded output.
+  bool get usesJpegQuality => compression == CPDFPageCompression.jpeg;
 }

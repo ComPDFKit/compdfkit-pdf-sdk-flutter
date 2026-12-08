@@ -8,7 +8,7 @@ import com.compdfkit.core.annotation.CPDFAnnotation.Type;
 import com.compdfkit.core.common.CPDFDate;
 import com.compdfkit.core.document.CPDFDocument;
 import com.compdfkit.flutter.compdfkit_flutter.utils.CAppUtils;
-import com.compdfkit.tools.common.utils.date.CDateUtil;
+import com.compdfkit.flutter.compdfkit_flutter.utils.CPDFDateUtil;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -36,10 +36,10 @@ public abstract class FlutterCPDFBaseAnnotation implements FlutterCPDFAnnotation
     CPDFDate modifyDate = annotation.getRecentlyModifyDate();
     CPDFDate createDate = annotation.getCreationDate();
     if (modifyDate != null) {
-      map.put("modifyDate", CDateUtil.transformToTimestamp(modifyDate));
+      map.put("modifyDate", CPDFDateUtil.toTimestamp(modifyDate));
     }
     if (createDate != null) {
-      map.put("createDate", CDateUtil.transformToTimestamp(createDate));
+      map.put("createDate", CPDFDateUtil.toTimestamp(createDate));
     }
     getAnnotationConvert(annotation, map);
     return map;

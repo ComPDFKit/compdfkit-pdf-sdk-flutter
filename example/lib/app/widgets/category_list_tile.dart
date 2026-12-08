@@ -7,7 +7,7 @@
 
 import 'package:flutter/material.dart';
 
-import '../../examples/registry.dart';
+import '../../examples/shared/category_info.dart';
 
 /// Category list tile widget
 ///
@@ -95,6 +95,8 @@ class CategoryListTile extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           category.description!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),

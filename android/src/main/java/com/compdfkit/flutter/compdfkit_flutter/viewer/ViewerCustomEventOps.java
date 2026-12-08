@@ -11,6 +11,7 @@
 package com.compdfkit.flutter.compdfkit_flutter.viewer;
 
 import com.compdfkit.core.annotation.CPDFAnnotation;
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ViewerEvent;
 import com.compdfkit.flutter.compdfkit_flutter.plugin.CPDFDocumentPlugin;
 import com.compdfkit.flutter.compdfkit_flutter.utils.CPDFEnumConvertUtil;
 import com.compdfkit.tools.common.utils.customevent.CPDFCustomEventField;
@@ -83,11 +84,11 @@ public final class ViewerCustomEventOps {
                 return;
             case CPDFCustomEventType.INTERCEPT_ANNOTATION_DO_ACTION:
                 dispatchAnnotationAction(channel, documentPlugin, readerView, extraMap,
-                        CPDFCustomEventField.ANNOTATION, "onInterceptAnnotationAction");
+                        CPDFCustomEventField.ANNOTATION, ViewerEvent.INTERCEPT_ANNOTATION_ACTION);
                 return;
             case CPDFCustomEventType.INTERCEPT_WIDGET_DO_ACTION:
                 dispatchAnnotationAction(channel, documentPlugin, readerView, extraMap,
-                        CPDFCustomEventField.WIDGET, "onInterceptWidgetAction");
+                        CPDFCustomEventField.WIDGET, ViewerEvent.INTERCEPT_WIDGET_ACTION);
                 return;
             default:
                 return;

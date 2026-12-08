@@ -32,7 +32,7 @@ void main() {
         ),
       );
 
-      expect(example.description, contains('Android only'));
+      expect(example.description, contains('Android and iOS'));
       expect(example.routeType, ExampleRouteType.pageBuilder);
       expect(example.pageBuilder, isNotNull);
     });

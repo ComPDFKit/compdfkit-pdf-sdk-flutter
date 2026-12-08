@@ -15,13 +15,14 @@ import 'package:compdfkit_flutter/annotation/form/cpdf_widget.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 
 import 'cpdf_text_widget.dart';
+import 'cpdf_unknown_widget.dart';
 
 typedef CPDFWidgetFactory = CPDFWidget Function(Map<String, dynamic> json);
 
 /// Registry that maps [CPDFFormType] to concrete [CPDFWidget] implementations.
 ///
 /// Use [fromJson] to create the right widget subtype based on the `type` field
-/// in the JSON map. If the type is unknown, it falls back to [CPDFWidget].
+/// in the JSON map. Unrecognized SDK types retain their name in [CPDFUnknownWidget].
 ///
 /// {@category forms}
 class CPDFWidgetRegistry {
@@ -36,7 +37,13 @@ class CPDFWidgetRegistry {
   };
 
   static CPDFWidget fromJson(Map<String, dynamic> json) {
-    final type = CPDFFormType.fromString(json['type']);
+    final rawType = json['type'];
+    if (rawType is String &&
+        rawType.isNotEmpty &&
+        !CPDFFormType.values.any((type) => type.name == rawType)) {
+      return CPDFUnknownWidget.fromJson(json);
+    }
+    final type = CPDFFormType.fromString(rawType);
     final factory = _factories[type] ?? CPDFWidget.fromJson;
     return factory(json);
   }

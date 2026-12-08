@@ -39,6 +39,20 @@ class CPDFWidgetItem {
     );
   }
 
+  /// Parses the `options` list of a combo box or list box payload. Returns
+  /// `null` when the payload has no list.
+  ///
+  /// Since v3.3.0
+  static List<CPDFWidgetItem>? listFromJson(Object? json) {
+    if (json is! List) {
+      return null;
+    }
+    return json
+        .whereType<Map>()
+        .map((e) => CPDFWidgetItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'text': text,

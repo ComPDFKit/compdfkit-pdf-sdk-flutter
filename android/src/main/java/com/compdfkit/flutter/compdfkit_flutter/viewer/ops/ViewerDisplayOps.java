@@ -10,6 +10,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.viewer.ops;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.GET_PAGE_SIZE;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.GET_READ_BACKGROUND_COLOR;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.GET_SCALE;
@@ -70,8 +71,8 @@ public final class ViewerDisplayOps {
                 result.success(null);
                 return true;
             case SET_READ_BACKGROUND_COLOR:
-                String colorHex = call.argument("color");
-                String displayMode = call.argument("displayMode");
+                String colorHex = call.argument(Keys.COLOR);
+                String displayMode = call.argument(Keys.DISPLAY_MODE);
                 readerView.setReadBackgroundColor(Color.parseColor(colorHex));
                 switch (displayMode) {
                     case "light":
@@ -123,10 +124,10 @@ public final class ViewerDisplayOps {
                 result.success(readerView.isLinkHighlight());
                 return true;
             case SET_MARGIN:
-                int left = call.argument("left");
-                int top = call.argument("top");
-                int right = call.argument("right");
-                int bottom = call.argument("bottom");
+                int left = call.argument(Keys.LEFT);
+                int top = call.argument(Keys.TOP);
+                int right = call.argument(Keys.RIGHT);
+                int bottom = call.argument(Keys.BOTTOM);
                 readerView.setReaderViewHorizontalMargin(left, right);
                 readerView.setReaderViewTopMargin(top);
                 readerView.setReaderViewBottomMargin(bottom);
@@ -194,8 +195,8 @@ public final class ViewerDisplayOps {
                 result.success(null);
                 return true;
             case GET_PAGE_SIZE:
-                boolean noZoomPage = call.argument("noZoom");
-                int page = call.argument("pageIndex");
+                boolean noZoomPage = call.argument(Keys.NO_ZOOM);
+                int page = call.argument(Keys.VIEWER_PAGE_INDEX);
                 RectF rectF;
                 if (noZoomPage) {
                     rectF = readerView.getPageNoZoomSize(page);

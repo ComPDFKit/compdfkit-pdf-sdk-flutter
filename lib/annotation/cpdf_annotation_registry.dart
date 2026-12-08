@@ -20,7 +20,9 @@ import 'package:compdfkit_flutter/annotation/cpdf_stamp_annotation.dart';
 
 import '../configuration/cpdf_options.dart';
 import 'cpdf_annotation.dart';
+import 'cpdf_polygon_annotation.dart';
 import 'cpdf_note_annotation.dart';
+import 'cpdf_unknown_annotation.dart';
 
 /// Factory function used by [CPDFAnnotationRegistry] to create annotations.
 typedef CPDFAnnotationFactory = CPDFAnnotation Function(
@@ -30,12 +32,14 @@ typedef CPDFAnnotationFactory = CPDFAnnotation Function(
 /// implementations.
 ///
 /// Use [fromJson] to create the right annotation subtype based on the `type`
-/// field in the JSON map. If the type is unknown, it falls back to
-/// [CPDFAnnotation.fromJson].
+/// field in the JSON map. Unrecognized names produce [CPDFUnknownAnnotation].
+/// Snapshots with type unknown and a rawType retain that original subtype;
+/// unknown without rawType keeps the legacy [CPDFAnnotation.fromJson] fallback.
 ///
 /// {@category annotations}
 class CPDFAnnotationRegistry {
   static final Map<CPDFAnnotationType, CPDFAnnotationFactory> _factories = {
+    CPDFAnnotationType.polygon: (json) => CPDFPolygonAnnotation.fromJson(json),
     CPDFAnnotationType.note: (json) => CPDFNoteAnnotation.fromJson(json),
     CPDFAnnotationType.highlight: (json) => CPDFMarkupAnnotation.fromJson(json),
     CPDFAnnotationType.underline: (json) => CPDFMarkupAnnotation.fromJson(json),
@@ -58,6 +62,15 @@ class CPDFAnnotationRegistry {
   };
 
   static CPDFAnnotation fromJson(Map<String, dynamic> json) {
+    final rawType = json['type'];
+    if (rawType == 'unknown' && json['rawType'] is String) {
+      return CPDFUnknownAnnotation.fromJson(json);
+    }
+    if (rawType is String &&
+        !CPDFAnnotationType.values
+            .any((type) => type.name == rawType.toLowerCase())) {
+      return CPDFUnknownAnnotation.fromJson(json);
+    }
     final type = CPDFAnnotationType.fromString(json['type']);
     final factory = _factories[type] ?? CPDFAnnotation.fromJson;
     return factory(json);

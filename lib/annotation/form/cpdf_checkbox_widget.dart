@@ -11,6 +11,7 @@
 import 'dart:ui';
 
 import 'package:compdfkit_flutter/annotation/form/cpdf_widget.dart';
+import 'package:compdfkit_flutter/annotation/form/cpdf_widget_fields.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/util/extension/cpdf_color_extension.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +31,8 @@ import 'package:flutter/material.dart';
 ///
 /// {@category forms}
 class CPDFCheckBoxWidget extends CPDFWidget {
+  /// State supplied for updates or returned by a supported SDK value read.
+  /// Check [isValueKnown] before interpreting a queried default as unchecked.
   bool isChecked;
 
   CPDFCheckStyle checkStyle;
@@ -44,6 +47,9 @@ class CPDFCheckBoxWidget extends CPDFWidget {
     required super.fillColor,
     super.uuid,
     super.createDate,
+    super.modifyDate,
+    super.isReadOnly,
+    super.isValueKnown,
     super.isRequired,
     super.borderWidth = 2,
     this.isChecked = false,
@@ -51,22 +57,18 @@ class CPDFCheckBoxWidget extends CPDFWidget {
     required this.checkColor,
   }) : super(type: CPDFFormType.checkBox);
 
-  factory CPDFCheckBoxWidget.fromJson(Map<String, dynamic> json) {
-    CPDFWidget common = CPDFWidget.fromJson(json);
-    return CPDFCheckBoxWidget(
-        title: common.title,
-        page: common.page,
-        uuid: common.uuid,
-        createDate: common.createDate,
-        isRequired: common.isRequired,
-        rect: common.rect,
-        borderColor: common.borderColor,
-        borderWidth: common.borderWidth,
-        fillColor: common.fillColor,
-        isChecked: json['isChecked'] ?? false,
-        checkStyle: CPDFCheckStyle.fromString(json['checkStyle']),
-        checkColor: HexColor.fromHex(json['checkColor'] ?? '#000000'));
-  }
+  factory CPDFCheckBoxWidget.fromJson(Map<String, dynamic> json) =>
+      CPDFCheckBoxWidget._fromJson(CPDFWidgetFields.fromJson(json), json);
+
+  /// Only the fields unique to this widget are parsed here; the common ones
+  /// come from [CPDFWidgetFields].
+  CPDFCheckBoxWidget._fromJson(
+      CPDFWidgetFields fields, Map<String, dynamic> json)
+      : isChecked = json['isChecked'] ?? false,
+        checkStyle =
+            CPDFCheckStyle.fromString(json['checkStyle'] as String? ?? 'check'),
+        checkColor = HexColor.fromHex(json['checkColor'] ?? '#000000'),
+        super.fromFields(fields, type: CPDFFormType.checkBox);
 
   @override
   Map<String, dynamic> toJson() {

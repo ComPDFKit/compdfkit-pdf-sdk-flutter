@@ -16,8 +16,13 @@ import androidx.annotation.Nullable;
 import com.compdfkit.core.annotation.CPDFAnnotation;
 import com.compdfkit.core.annotation.CPDFRedactAnnotation;
 import com.compdfkit.core.annotation.form.CPDFWidget;
+import com.compdfkit.core.annotation.form.CPDFTextWidget;
+import com.compdfkit.core.annotation.form.CPDFCheckboxWidget;
+import com.compdfkit.core.annotation.form.CPDFRadiobuttonWidget;
+import com.compdfkit.core.annotation.form.CPDFWidgetItems;
 import com.compdfkit.flutter.compdfkit_flutter.document.CPDFDocumentContext;
 import com.compdfkit.flutter.compdfkit_flutter.document.codec.CPDFPageCodec;
+import com.compdfkit.flutter.compdfkit_flutter.utils.CPDFChoiceValueResolver;
 import com.compdfkit.tools.common.utils.annotation.CAnnotationCreationContext;
 import com.compdfkit.ui.proxy.CPDFBaseAnnotImpl;
 import com.compdfkit.ui.proxy.form.CPDFSignatureWidgetImpl;
@@ -43,7 +48,9 @@ public final class DocumentAnnotationOps {
 
     public static ArrayList<HashMap<String, Object>> getWidgets(@NonNull CPDFDocumentContext context,
             int pageIndex) {
-        return context.getPageCodec().getWidgets(pageIndex);
+        ArrayList<HashMap<String, Object>> widgets = context.getPageCodec().getWidgets(pageIndex);
+        CPDFChoiceValueResolver.apply(context.getContext(), context.getDocument(), widgets);
+        return widgets;
     }
 
     public static void addAnnotationReply(@NonNull CPDFDocumentContext context, int pageIndex,
@@ -185,7 +192,11 @@ public final class DocumentAnnotationOps {
 
     public static void updateAnnotation(@NonNull CPDFDocumentContext context, int pageIndex,
             @NonNull String annotPtr, @Nullable HashMap<String, Object> properties,
-            @NonNull MethodChannel.Result result) {
+            boolean contentsOnly, @NonNull MethodChannel.Result result) {
+        if (contentsOnly && (pageIndex < 0 || pageIndex >= context.requireDocument().getPageCount())) {
+            result.error(UPDATE_ANNOTATION_FAIL, "Page index is out of range.", null);
+            return;
+        }
         CPDFPageCodec pageCodec = context.getPageCodec();
         CPDFAnnotation annotation = pageCodec.getAnnotation(pageIndex, annotPtr);
         if (annotation == null || !annotation.isValid()) {
@@ -193,7 +204,20 @@ public final class DocumentAnnotationOps {
             return;
         }
 
-        boolean updateResult = pageCodec.updateAnnotation(annotation, properties);
+        final boolean updateResult;
+        if (contentsOnly) {
+            if (properties == null || !(properties.get("content") instanceof String)) {
+                result.error(UPDATE_ANNOTATION_FAIL, "Annotation contents must be a string.", null);
+                return;
+            }
+            // A content edit must not reapply appearance from a serialized snapshot.
+            updateResult = annotation.setContent((String) properties.get("content"));
+            if (updateResult) {
+                annotation.updateAp();
+            }
+        } else {
+            updateResult = pageCodec.updateAnnotation(annotation, properties);
+        }
         CPDFReaderView readerView = context.getReaderView();
         if (readerView != null) {
             CPDFPageView pageView = (CPDFPageView) readerView.getChild(pageIndex);
@@ -207,7 +231,7 @@ public final class DocumentAnnotationOps {
                 pageView.invalidate();
             }
         }
-        result.success(true);
+        result.success(contentsOnly ? updateResult : true);
     }
 
     public static void applyRedaction(@NonNull CPDFDocumentContext context, int pageIndex,
@@ -239,7 +263,7 @@ public final class DocumentAnnotationOps {
 
     public static void updateWidget(@NonNull CPDFDocumentContext context, int pageIndex,
             @NonNull String annotPtr, @Nullable HashMap<String, Object> properties,
-            @NonNull MethodChannel.Result result) {
+            boolean valueOnly, @NonNull MethodChannel.Result result) {
         CPDFPageCodec pageCodec = context.getPageCodec();
         CPDFAnnotation annotation = pageCodec.getAnnotation(pageIndex, annotPtr);
         if (annotation == null || !annotation.isValid()) {
@@ -247,7 +271,15 @@ public final class DocumentAnnotationOps {
             return;
         }
 
-        pageCodec.updateWidget(pageIndex, annotPtr, properties);
+        if (valueOnly) {
+            if (!updateWidgetValue(annotation, properties)) {
+                result.success(false);
+                return;
+            }
+            annotation.updateAp();
+        } else {
+            pageCodec.updateWidget(pageIndex, annotPtr, properties);
+        }
         CPDFReaderView readerView = context.getReaderView();
         if (readerView != null) {
             CPDFPageView pageView = (CPDFPageView) readerView.getChild(pageIndex);
@@ -260,6 +292,33 @@ public final class DocumentAnnotationOps {
             }
         }
         result.success(true);
+    }
+
+    // Value edits must not replay appearance or options from a detached snapshot.
+    private static boolean updateWidgetValue(@NonNull CPDFAnnotation annotation,
+            @Nullable HashMap<String, Object> data) {
+        if (data == null || data.size() != 1) {
+            return false;
+        }
+        if (annotation instanceof CPDFTextWidget && data.get("text") instanceof String) {
+            return ((CPDFTextWidget) annotation).setText((String) data.get("text"));
+        }
+        if (data.get("isChecked") instanceof Boolean) {
+            boolean checked = (Boolean) data.get("isChecked");
+            if (annotation instanceof CPDFCheckboxWidget) {
+                return ((CPDFCheckboxWidget) annotation).setChecked(checked);
+            }
+            if (annotation instanceof CPDFRadiobuttonWidget) {
+                return ((CPDFRadiobuttonWidget) annotation).setChecked(checked);
+            }
+        }
+        if (annotation instanceof CPDFWidgetItems && data.get("selectItemAtIndex") instanceof Integer) {
+            CPDFWidgetItems choice = (CPDFWidgetItems) annotation;
+            int index = (Integer) data.get("selectItemAtIndex");
+            return index >= 0 && index < choice.getItemCount()
+                    && choice.setSelectedIndexes(new int[]{index});
+        }
+        return false;
     }
 
     public static boolean addAnnotations(@NonNull CPDFDocumentContext context,

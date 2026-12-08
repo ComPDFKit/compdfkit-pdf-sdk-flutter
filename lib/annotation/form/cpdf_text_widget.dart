@@ -9,6 +9,7 @@
  */
 
 import 'package:compdfkit_flutter/annotation/form/cpdf_widget.dart';
+import 'package:compdfkit_flutter/annotation/form/cpdf_widget_fields.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/util/extension/cpdf_color_extension.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +30,9 @@ import 'package:flutter/material.dart';
 ///
 /// {@category forms}
 class CPDFTextWidget extends CPDFWidget {
+  /// Text supplied for updates or returned by a supported field-value read.
+  /// A default empty string is not a known queried value unless [isValueKnown]
+  /// is true. Browser 2.9.4 field-value reads are currently unavailable.
   String text;
   Color fontColor;
   double fontSize;
@@ -45,6 +49,9 @@ class CPDFTextWidget extends CPDFWidget {
     required super.fillColor,
     super.uuid,
     super.createDate,
+    super.modifyDate,
+    super.isReadOnly,
+    super.isValueKnown,
     super.isRequired,
     super.borderWidth = 2.0,
     this.text = '',
@@ -56,26 +63,20 @@ class CPDFTextWidget extends CPDFWidget {
     this.styleName = 'Regular',
   }) : super(type: CPDFFormType.textField);
 
-  factory CPDFTextWidget.fromJson(Map<String, dynamic> json) {
-    CPDFWidget common = CPDFWidget.fromJson(json);
-    return CPDFTextWidget(
-        title: common.title,
-        page: common.page,
-        uuid: common.uuid,
-        createDate: common.createDate,
-        isRequired: common.isRequired,
-        rect: common.rect,
-        borderColor: common.borderColor,
-        fillColor: common.fillColor,
-        borderWidth: common.borderWidth,
-        text: json['text'] ?? '',
-        fontColor: HexColor.fromHex(json['fontColor'] ?? '#000000'),
-        fontSize: (json['fontSize'] as num?)?.toDouble() ?? 0.0,
-        alignment: CPDFAlignment.fromString(json['alignment'] ?? ''),
-        isMultiline: json['isMultiline'] ?? false,
-        familyName: json['familyName'] ?? 'Helvetica',
-        styleName: json['styleName'] ?? '');
-  }
+  factory CPDFTextWidget.fromJson(Map<String, dynamic> json) =>
+      CPDFTextWidget._fromJson(CPDFWidgetFields.fromJson(json), json);
+
+  /// Only the fields unique to this widget are parsed here; the common ones
+  /// come from [CPDFWidgetFields].
+  CPDFTextWidget._fromJson(CPDFWidgetFields fields, Map<String, dynamic> json)
+      : text = json['text'] ?? '',
+        fontColor = HexColor.fromHex(json['fontColor'] ?? '#000000'),
+        fontSize = (json['fontSize'] as num?)?.toDouble() ?? 0.0,
+        alignment = CPDFAlignment.fromString(json['alignment'] ?? ''),
+        isMultiline = json['isMultiline'] ?? false,
+        familyName = json['familyName'] ?? 'Helvetica',
+        styleName = json['styleName'] ?? '',
+        super.fromFields(fields, type: CPDFFormType.textField);
 
   @override
   Map<String, dynamic> toJson() {

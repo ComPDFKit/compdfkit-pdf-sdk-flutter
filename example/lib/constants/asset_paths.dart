@@ -41,6 +41,8 @@ class AppAssets {
 
   static const String icLogo = 'images/ic_logo.png';
   static const String icLogo1 = 'images/ic_logo_1.png';
+  static const String icLogoWeb = 'images/ic_logo_web.png';
+  static const String githubMark = 'images/github_mark.svg';
   static const String logo = 'images/logo.png';
 
   // ==================== Stamp Resources ====================
@@ -99,8 +101,11 @@ class AppAssets {
   static const String pdfDocument = 'pdfs/PDF_Document.pdf';
 
   /// Single-page PDFs used by the PDF file thumbnail list example.
+  static const String thumbnailSamplePdf =
+      'pdfs/thumbnail_file_list/pdf_document_page_001.pdf';
+
   static const List<String> thumbnailFileListPdfs = [
-    'pdfs/thumbnail_file_list/pdf_document_page_001.pdf',
+    thumbnailSamplePdf,
     'pdfs/thumbnail_file_list/pdf_document_page_002.pdf',
     'pdfs/thumbnail_file_list/pdf_document_page_003.pdf',
     'pdfs/thumbnail_file_list/pdf_document_page_004.pdf',

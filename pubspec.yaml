@@ -1,19 +1,22 @@
 name: compdfkit_flutter
-description: ComPDFKit for Flutter is a comprehensive SDK that allows you to quickly add PDF functionality to Android and iOS Flutter applications.
-version: 3.2.1
+description: ComPDFKit for Flutter adds PDF viewing, annotation, editing, forms, and signatures to Android, iOS, and Web applications.
+version: 3.3.0
 homepage: https://www.compdf.com?utm_source=pubdev&utm_medium=dev&utm_campaign=compdf_flutter&ref_platform_id=pubdev_compdfkit
 repository: https://github.com/ComPDFKit/compdfkit-pdf-sdk-flutter
 issue_tracker: https://www.compdf.com?utm_source=pubdev&utm_medium=dev&utm_campaign=compdf_flutter&ref_platform_id=pubdev_compdfkit
 documentation: https://www.compdf.com/guides/pdf-sdk/flutter/overview?utm_source=pubdev&utm_medium=dev&utm_campaign=compdf_flutter&ref_platform_id=pubdev_compdfkit
 
 environment:
-  sdk: '>=3.0.5 <4.0.0'
-  flutter: ">=3.3.0"
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: ">=3.24.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   plugin_platform_interface: ^2.0.2
+  web: ^1.0.0
 
 dev_dependencies:
   flutter_test:
@@ -30,3 +33,6 @@ flutter:
         pluginClass: CompdfkitFlutterPlugin
       ios:
         pluginClass: CompdfkitFlutterPlugin
+      web:
+        pluginClass: CompdfkitFlutterWeb
+        fileName: web/compdfkit_flutter_web.dart

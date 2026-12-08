@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xfdf xmlns="http://ns.adobe.com/xfdf/" xml:space="preserve">
+    <annots>
+        <text page="0" color="#FF0000" date="D:20261014064208+08&apos;00" flags="print" name="5TM69AZ05A8QAQ63Y8019010O3A0W108" rect="99,717,125,743" opacity="1.000000">
+            <contents>M2 marked and reviewed note</contents>
+        </text>
+        <text page="0" date="D:20261014064208+08&apos;00" flags="hidden,print,nozoom,norotate" name="3RARW88U2UG3ZVVE8JLXJ1EE50R44IKE" rect="99,717,125,743" creationdate="D:20261014064208+08&apos;00" state="Accepted" statemodel="Review" inreplyto="5TM69AZ05A8QAQ63Y8019010O3A0W108"/>
+        <text page="0" date="D:20261014064208+08&apos;00" flags="print,nozoom,norotate" name="2F8DWAY9TM1O87Y6ASK0A3PK48N73693" rect="99,717,125,743" title="Reviewer" creationdate="D:20261014064208+08&apos;00" inreplyto="5TM69AZ05A8QAQ63Y8019010O3A0W108">
+            <contents>Plain mark comment</contents>
+        </text>
+        <text page="0" date="D:20261014064208+08&apos;00" flags="hidden,print,nozoom,norotate" name="IT7132WS9U9Y1219634W9F10S98NGE35" rect="99,717,125,743" creationdate="D:20261014064208+08&apos;00" state="Unmarked" statemodel="Marked" inreplyto="5TM69AZ05A8QAQ63Y8019010O3A0W108"/>
+    </annots>
+    <f href=""/>
+    <ids/>
+</xfdf>

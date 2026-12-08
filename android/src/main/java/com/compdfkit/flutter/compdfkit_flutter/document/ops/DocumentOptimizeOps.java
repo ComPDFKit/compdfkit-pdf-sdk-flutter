@@ -9,6 +9,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.document.ops;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -30,6 +31,7 @@ import io.flutter.plugin.common.MethodChannel;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -89,7 +91,7 @@ public final class DocumentOptimizeOps {
             result.error(ERROR_DOCUMENT_INVALID, "The document is released or invalid.", null);
             return;
         }
-        String outputPath = call.argument("output_path");
+        String outputPath = call.argument(Keys.OUTPUT_PATH);
         String pathError = validateOutputPath(document, outputPath);
         if (pathError != null) {
             result.error(ERROR_INVALID_OUTPUT_PATH, pathError, null);
@@ -131,16 +133,16 @@ public final class DocumentOptimizeOps {
 
         CPDFOptimizeOptions options;
         try {
-            // A missing options payload means "use whatever the document already holds".
-            options = call.hasArgument("options") && call.argument("options") != null
-                    ? decodeOptions(call.argument("options"), document)
-                    : document.getOptimizeOptions();
+            // Explicit options were completed and validated by the Dart contract. Without
+            // them the document options are read here, in the same call that starts the run,
+            // so a cancel cannot slip in between.
+            options = resolveOptions(document, call);
         } catch (IllegalArgumentException e) {
             result.error(ERROR_INVALID_OPTIONS, e.getMessage(), null);
             return;
         }
 
-        Boolean fontSubsetArg = call.argument("font_subset");
+        Boolean fontSubsetArg = call.argument(Keys.FONT_SUBSET);
         boolean fontSubset = fontSubsetArg != null && fontSubsetArg;
 
         final String uid = context.getDocumentUid();
@@ -180,33 +182,73 @@ public final class DocumentOptimizeOps {
         });
     }
 
+    /**
+     * Picks the options of this run.
+     *
+     * <p>Explicit {@code options} were completed and validated by the Dart
+     * {@code CPDFOptimizeContract} and are decoded as is. Without them the options the document
+     * holds are used, read here in the same call that starts the run, so no cancel can slip in
+     * between and their flag mask reaches the core unchanged, including bits the Dart layer does
+     * not know. {@code default_options} is the contract default payload, only used when the
+     * document holds no options at all.
+     */
+    @NonNull
+    private static CPDFOptimizeOptions resolveOptions(@NonNull CPDFDocument document,
+            @NonNull MethodCall call) {
+        if (call.hasArgument(Keys.OPTIONS) && call.argument(Keys.OPTIONS) != null) {
+            return decodeOptions(call.argument(Keys.OPTIONS));
+        }
+        CPDFOptimizeOptions current = document.getOptimizeOptions();
+        if (current != null) {
+            return current;
+        }
+        return decodeOptions(call.argument(Keys.DEFAULT_OPTIONS));
+    }
+
     private static void optimizeToFile(@NonNull CPDFDocumentContext context,
             @NonNull MethodChannel channel, @NonNull CPDFDocument document,
             @NonNull CPDFOptimizeOptions options, @NonNull String outputPath, boolean fontSubset,
             @NonNull AtomicBoolean cancelled, @NonNull MethodChannel.Result result) {
+        // The native writes to a file owned by this run, next to the target, and the target is only
+        // replaced once the run succeeded. A failed or cancelled run therefore never touches a file
+        // the caller already had at outputPath, and cleaning up cannot delete anything else.
+        File output = new File(outputPath);
+        File temp = new File(output.getParentFile(),
+                "." + output.getName() + "." + UUID.randomUUID() + ".optimizing");
         CPDFOptimizeResult optimizeResult = null;
         String errorMessage = null;
         try {
-            optimizeResult = document.optimizeSaveAsCopy(outputPath, options, fontSubset,
-                    listener(channel, cancelled));
+            optimizeResult = document.optimizeSaveAsCopy(temp.getAbsolutePath(), options,
+                    fontSubset, listener(channel, cancelled));
         } catch (Exception e) {
             errorMessage = "The optimize run failed: " + e.getMessage();
         }
+        if (optimizeResult != null && optimizeResult.ok && !temp.renameTo(output)) {
+            errorMessage = "The optimized copy could not be moved to " + outputPath + ".";
+        }
+        if (temp.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+        }
 
+        // The native result does not always report a cancellation: a run stopped through
+        // OptimizeListener#isCancelled() can come back with ok == false and cancelled == false.
+        // A failed run after a cancel request is therefore treated as cancelled, as on iOS.
+        final boolean runCancelled = optimizeResult != null && !optimizeResult.ok
+                && (optimizeResult.cancelled || cancelled.get());
         final CPDFOptimizeResult finalResult = optimizeResult;
         final String finalErrorMessage = errorMessage;
         // The native closes the current document once the copy is written, so it always has to be
         // reloaded from its original source before the reader touches it again. A cancelled run
         // may have been stopped after that close, so every run that reached the native call is
         // reloaded, not only the successful ones.
-        final boolean needsReload = document.shouleReloadDocument() || finalResult != null;
         CThreadPoolUtils.getInstance().executeMain(() -> {
-            String restoreError = needsReload ? restoreDocument(context, document) : null;
+            String restoreError = restoreDocument(context, document);
             String failure = finalErrorMessage;
             if (failure == null) {
                 if (finalResult == null) {
                     failure = "The optimize run returned no result.";
-                } else if (!finalResult.ok && !finalResult.cancelled) {
+                } else if (!finalResult.ok && !runCancelled) {
                     failure = "The optimize run failed.";
                 }
             }
@@ -219,10 +261,11 @@ public final class DocumentOptimizeOps {
                 return;
             }
             if (failure != null) {
-                result.error(ERROR_OPTIMIZE_FAILED, failure, null);
+                result.error(ERROR_OPTIMIZE_FAILED, failure,
+                        java.util.Collections.singletonMap("document_restored", true));
                 return;
             }
-            result.success(encodeResult(finalResult));
+            result.success(encodeResult(finalResult, runCancelled));
         });
     }
 
@@ -300,33 +343,54 @@ public final class DocumentOptimizeOps {
             return "The directory " + parent.getAbsolutePath() + " is not writable.";
         }
         String currentPath = document.getAbsolutePath();
-        if (!TextUtils.isEmpty(currentPath) && currentPath.equals(output.getAbsolutePath())) {
+        if (!TextUtils.isEmpty(currentPath) && isSameFile(currentPath, output)) {
             return "output_path must differ from the path of the current document.";
         }
         return null;
     }
 
+    /**
+     * Compares canonical paths so that aliases such as {@code dir/./a.pdf} or symlinks of the
+     * current document are recognised. Falls back to absolute paths when canonicalisation fails.
+     */
+    private static boolean isSameFile(@NonNull String currentPath, @NonNull File output) {
+        File current = new File(currentPath);
+        try {
+            return current.getCanonicalPath().equals(output.getCanonicalPath());
+        } catch (java.io.IOException e) {
+            return current.getAbsolutePath().equals(output.getAbsolutePath());
+        }
+    }
+
     // region codec
 
+    /**
+     * Encodes the options the document holds. A document without options reports an empty map,
+     * which the Dart contract reads as "every entry takes its default".
+     */
     @NonNull
     private static Map<String, Object> encodeOptions(@Nullable CPDFOptimizeOptions options) {
-        CPDFOptimizeOptions source = options == null ? new CPDFOptimizeOptions() : options;
         Map<String, Object> map = new HashMap<>();
-        map.put("flags", source.optimizeFlags);
-        map.put("image_quality", (double) source.imageQuality);
-        map.put("color_image_options", encodeImageOptions(source.colorImageOptions));
-        map.put("grayscale_image_options", encodeImageOptions(source.grayscaleImageOptions));
-        map.put("monochrome_image_options", encodeImageOptions(source.monochromeImageOptions));
-        map.put("color_space_convert", encodeColorSpaceConvert(source.colorSpaceConvert));
+        if (options == null) {
+            return map;
+        }
+        map.put("flags", options.optimizeFlags);
+        map.put("image_quality", (double) options.imageQuality);
+        map.put("color_image_options", encodeImageOptions(options.colorImageOptions));
+        map.put("grayscale_image_options", encodeImageOptions(options.grayscaleImageOptions));
+        map.put("monochrome_image_options", encodeImageOptions(options.monochromeImageOptions));
+        map.put("color_space_convert", encodeColorSpaceConvert(options.colorSpaceConvert));
         return map;
     }
 
     @NonNull
     private static Map<String, Object> encodeImageOptions(
             @Nullable CPDFImageOptimizeOptions options) {
-        CPDFImageOptimizeOptions source =
-                options == null ? new CPDFImageOptimizeOptions() : options;
         Map<String, Object> map = new HashMap<>();
+        if (options == null) {
+            return map;
+        }
+        CPDFImageOptimizeOptions source = options;
         map.put("upper_ppi", source.upperPpi);
         map.put("target_ppi", source.targetPpi);
         map.put("quality", source.quality);
@@ -338,19 +402,28 @@ public final class DocumentOptimizeOps {
     @NonNull
     private static Map<String, Object> encodeColorSpaceConvert(
             @Nullable CPDFColorSpaceConvertOptions options) {
-        CPDFColorSpaceConvertOptions source =
-                options == null ? new CPDFColorSpaceConvertOptions() : options;
         Map<String, Object> map = new HashMap<>();
+        if (options == null) {
+            return map;
+        }
+        CPDFColorSpaceConvertOptions source = options;
         map.put("icc_data", source.iccData);
         map.put("rgb_to_cmyk", source.rgbToCmyk);
         return map;
     }
 
+    /**
+     * Encodes a run result for Dart.
+     *
+     * @param cancelled whether the run was cancelled, which may differ from
+     *                  {@code result.cancelled} when the native did not report the cancellation.
+     */
     @NonNull
-    private static Map<String, Object> encodeResult(@NonNull CPDFOptimizeResult result) {
+    private static Map<String, Object> encodeResult(@NonNull CPDFOptimizeResult result,
+            boolean cancelled) {
         Map<String, Object> map = new HashMap<>();
         map.put("ok", result.ok);
-        map.put("cancelled", result.cancelled);
+        map.put("cancelled", cancelled);
         map.put("pages_processed", result.pagesProcessed);
         map.put("steps_us", result.stepsUs);
         map.put("save_us", result.saveUs);
@@ -358,124 +431,87 @@ public final class DocumentOptimizeOps {
     }
 
     /**
-     * Decodes the Dart payload. Missing entries fall back to the values the document already holds
-     * so a partial payload cannot silently reset unrelated settings.
+     * Decodes the complete payload produced by the Dart {@code CPDFOptimizeContract}.
+     *
+     * <p>Defaults, ranges and the meaning of a missing entry live in that contract only. This
+     * decoder neither fills in missing entries nor re-validates ranges: a missing or mistyped
+     * entry means the payload did not come from the contract and is rejected.
      */
-    @Nullable
-    private static CPDFOptimizeOptions decodeOptions(@Nullable Object payload,
-            @NonNull CPDFDocument document) {
-        if (payload == null) {
-            return null;
-        }
-        if (!(payload instanceof Map)) {
-            throw new IllegalArgumentException("options must be a map.");
-        }
-        Map<?, ?> map = (Map<?, ?>) payload;
-        CPDFOptimizeOptions current = document.getOptimizeOptions();
-        CPDFOptimizeOptions options =
-                current == null ? new CPDFOptimizeOptions() : new CPDFOptimizeOptions(current);
-
-        Object flags = map.get("flags");
-        if (flags instanceof Number) {
-            options.optimizeFlags = ((Number) flags).intValue();
-        }
-        Object imageQuality = map.get("image_quality");
-        if (imageQuality instanceof Number) {
-            float quality = ((Number) imageQuality).floatValue();
-            if (quality < 0F || quality > 100F) {
-                throw new IllegalArgumentException("image_quality must be between 0 and 100.");
-            }
-            options.imageQuality = quality;
-        }
-        options.colorImageOptions = decodeImageOptions(map.get("color_image_options"),
-                options.colorImageOptions, "color_image_options");
-        options.grayscaleImageOptions = decodeImageOptions(map.get("grayscale_image_options"),
-                options.grayscaleImageOptions, "grayscale_image_options");
+    @NonNull
+    private static CPDFOptimizeOptions decodeOptions(@Nullable Object payload) {
+        Map<?, ?> map = requireMap(payload, "options");
+        CPDFOptimizeOptions options = new CPDFOptimizeOptions();
+        options.optimizeFlags = requireNumber(map, "flags", "").intValue();
+        options.imageQuality = requireNumber(map, "image_quality", "").floatValue();
+        options.colorImageOptions =
+                decodeImageOptions(map.get("color_image_options"), "color_image_options");
+        options.grayscaleImageOptions =
+                decodeImageOptions(map.get("grayscale_image_options"), "grayscale_image_options");
         options.monochromeImageOptions = decodeImageOptions(map.get("monochrome_image_options"),
-                options.monochromeImageOptions, "monochrome_image_options");
-        options.colorSpaceConvert =
-                decodeColorSpaceConvert(map.get("color_space_convert"), options.colorSpaceConvert);
+                "monochrome_image_options");
+        options.colorSpaceConvert = decodeColorSpaceConvert(map.get("color_space_convert"));
         return options;
     }
 
     @NonNull
     private static CPDFImageOptimizeOptions decodeImageOptions(@Nullable Object payload,
-            @Nullable CPDFImageOptimizeOptions fallback, @NonNull String field) {
-        CPDFImageOptimizeOptions options = fallback == null
-                ? new CPDFImageOptimizeOptions()
-                : new CPDFImageOptimizeOptions(fallback);
-        if (payload == null) {
-            return options;
-        }
-        if (!(payload instanceof Map)) {
-            throw new IllegalArgumentException(field + " must be a map.");
-        }
-        Map<?, ?> map = (Map<?, ?>) payload;
-        options.upperPpi = requirePositive(map.get("upper_ppi"), options.upperPpi,
-                field + ".upper_ppi");
-        options.targetPpi = requirePositive(map.get("target_ppi"), options.targetPpi,
-                field + ".target_ppi");
-        options.blockSize = requirePositive(map.get("block_size"), options.blockSize,
-                field + ".block_size");
-        Object quality = map.get("quality");
-        if (quality instanceof Number) {
-            int value = ((Number) quality).intValue();
-            if (value < 0 || value > 100) {
-                throw new IllegalArgumentException(
-                        field + ".quality must be between 0 and 100.");
-            }
-            options.quality = value;
-        }
+            @NonNull String field) {
+        Map<?, ?> map = requireMap(payload, field);
+        String prefix = field + ".";
+        CPDFImageOptimizeOptions options = new CPDFImageOptimizeOptions();
+        options.upperPpi = requireNumber(map, "upper_ppi", prefix).intValue();
+        options.targetPpi = requireNumber(map, "target_ppi", prefix).intValue();
+        options.quality = requireNumber(map, "quality", prefix).intValue();
+        options.blockSize = requireNumber(map, "block_size", prefix).intValue();
         Object algorithm = map.get("compress_algorithm");
-        if (algorithm instanceof String) {
-            CPDFCompressAlgorithm resolved = fromChannelValue((String) algorithm);
-            if (resolved == null) {
-                throw new IllegalArgumentException(
-                        "Unknown " + field + ".compress_algorithm: " + algorithm);
-            }
-            options.compressAlgorithm = resolved;
+        if (!(algorithm instanceof String)) {
+            throw new IllegalArgumentException(prefix + "compress_algorithm is missing.");
         }
+        CPDFCompressAlgorithm resolved = fromChannelValue((String) algorithm);
+        if (resolved == null) {
+            throw new IllegalArgumentException(
+                    "Unknown " + prefix + "compress_algorithm: " + algorithm);
+        }
+        options.compressAlgorithm = resolved;
         return options;
     }
 
     @NonNull
-    private static CPDFColorSpaceConvertOptions decodeColorSpaceConvert(@Nullable Object payload,
-            @Nullable CPDFColorSpaceConvertOptions fallback) {
-        CPDFColorSpaceConvertOptions options = fallback == null
-                ? new CPDFColorSpaceConvertOptions()
-                : new CPDFColorSpaceConvertOptions(fallback);
-        if (payload == null) {
-            return options;
-        }
-        if (!(payload instanceof Map)) {
-            throw new IllegalArgumentException("color_space_convert must be a map.");
-        }
-        Map<?, ?> map = (Map<?, ?>) payload;
+    private static CPDFColorSpaceConvertOptions decodeColorSpaceConvert(@Nullable Object payload) {
+        Map<?, ?> map = requireMap(payload, "color_space_convert");
+        CPDFColorSpaceConvertOptions options = new CPDFColorSpaceConvertOptions();
         Object iccData = map.get("icc_data");
         if (iccData instanceof byte[]) {
             options.iccData = (byte[]) iccData;
-        } else if (map.containsKey("icc_data") && iccData == null) {
-            options.iccData = null;
         } else if (iccData != null) {
             throw new IllegalArgumentException("color_space_convert.icc_data must be bytes.");
+        } else {
+            options.iccData = null;
         }
         Object rgbToCmyk = map.get("rgb_to_cmyk");
-        if (rgbToCmyk instanceof Boolean) {
-            options.rgbToCmyk = (Boolean) rgbToCmyk;
+        if (!(rgbToCmyk instanceof Boolean)) {
+            throw new IllegalArgumentException("color_space_convert.rgb_to_cmyk is missing.");
         }
+        options.rgbToCmyk = (Boolean) rgbToCmyk;
         return options;
     }
 
-    private static int requirePositive(@Nullable Object value, int fallback,
-            @NonNull String field) {
+    @NonNull
+    private static Map<?, ?> requireMap(@Nullable Object payload, @NonNull String field) {
+        if (!(payload instanceof Map)) {
+            throw new IllegalArgumentException(field + " must be a map.");
+        }
+        return (Map<?, ?>) payload;
+    }
+
+    @NonNull
+    private static Number requireNumber(@NonNull Map<?, ?> map, @NonNull String key,
+            @NonNull String prefix) {
+        Object value = map.get(key);
         if (!(value instanceof Number)) {
-            return fallback;
+            throw new IllegalArgumentException(prefix + key + " is missing.");
         }
-        int resolved = ((Number) value).intValue();
-        if (resolved <= 0) {
-            throw new IllegalArgumentException(field + " must be greater than 0.");
-        }
-        return resolved;
+        return (Number) value;
     }
 
     private static final Map<CPDFCompressAlgorithm, String> ALGORITHM_TO_VALUE = new HashMap<>();

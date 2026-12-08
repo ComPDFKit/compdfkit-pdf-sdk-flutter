@@ -9,6 +9,7 @@
  */
 
 import 'package:compdfkit_flutter/annotation/form/cpdf_widget.dart';
+import 'package:compdfkit_flutter/annotation/form/cpdf_widget_fields.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/document/action/cpdf_action.dart';
 import 'package:compdfkit_flutter/util/extension/cpdf_color_extension.dart';
@@ -31,6 +32,16 @@ import 'package:flutter/material.dart';
 class CPDFPushButtonWidget extends CPDFWidget {
   String buttonTitle;
 
+  /// Whether the SDK provided the button caption; null when unreported.
+  /// Caption availability does not imply a readable or editable field value.
+  /// **Since:** 3.3.0
+  final bool? isCaptionKnown;
+
+  /// Queried button caption, or null when the SDK did not report one.
+  /// An empty string represents a known empty caption.
+  /// **Since:** 3.3.0
+  String? get caption => isCaptionKnown == true ? buttonTitle : null;
+
   CPDFAction? action;
 
   Color fontColor;
@@ -49,9 +60,13 @@ class CPDFPushButtonWidget extends CPDFWidget {
     required super.fillColor,
     super.uuid,
     super.createDate,
+    super.modifyDate,
+    super.isReadOnly,
+    super.isValueKnown,
     super.isRequired,
     super.borderWidth = 2,
     required this.buttonTitle,
+    this.isCaptionKnown,
     this.action,
     this.fontColor = Colors.black,
     this.fontSize = 20,
@@ -59,34 +74,30 @@ class CPDFPushButtonWidget extends CPDFWidget {
     this.styleName = 'Regular',
   }) : super(type: CPDFFormType.pushButton);
 
-  factory CPDFPushButtonWidget.fromJson(Map<String, dynamic> json) {
-    CPDFWidget common = CPDFWidget.fromJson(json);
-    return CPDFPushButtonWidget(
-        title: common.title,
-        page: common.page,
-        uuid: common.uuid,
-        createDate: common.createDate,
-        isRequired: common.isRequired,
-        rect: common.rect,
-        borderColor: common.borderColor,
-        fillColor: common.fillColor,
-        borderWidth: common.borderWidth,
-        buttonTitle: json['buttonTitle'],
-        action: json['action'] != null
-            ? CPDFAction.fromJson(
-                Map<String, dynamic>.from(json['action'] ?? {}))
+  factory CPDFPushButtonWidget.fromJson(Map<String, dynamic> json) =>
+      CPDFPushButtonWidget._fromJson(CPDFWidgetFields.fromJson(json), json);
+
+  /// Only the fields unique to this widget are parsed here; the common ones
+  /// come from [CPDFWidgetFields].
+  CPDFPushButtonWidget._fromJson(
+      CPDFWidgetFields fields, Map<String, dynamic> json)
+      : buttonTitle = json['buttonTitle'] ?? '',
+        isCaptionKnown = json['isCaptionKnown'] as bool?,
+        action = json['action'] != null
+            ? CPDFAction.fromJson(Map<String, dynamic>.from(json['action']))
             : null,
-        fontColor: HexColor.fromHex(json['fontColor'] ?? '#000000'),
-        fontSize: (json['fontSize'] as num?)?.toDouble() ?? 20.0,
-        familyName: json['familyName'] ?? 'Helvetica',
-        styleName: json['styleName'] ?? '');
-  }
+        fontColor = HexColor.fromHex(json['fontColor'] ?? '#000000'),
+        fontSize = (json['fontSize'] as num?)?.toDouble() ?? 20.0,
+        familyName = json['familyName'] ?? 'Helvetica',
+        styleName = json['styleName'] ?? '',
+        super.fromFields(fields, type: CPDFFormType.pushButton);
 
   @override
   Map<String, dynamic> toJson() {
     return {
       ...super.toJson(),
       'buttonTitle': buttonTitle,
+      if (isCaptionKnown != null) 'isCaptionKnown': isCaptionKnown,
       'action': action?.toJson(),
       'fontColor': fontColor.toHex(),
       'fontSize': fontSize,

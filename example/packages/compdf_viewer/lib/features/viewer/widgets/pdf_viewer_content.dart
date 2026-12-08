@@ -38,10 +38,13 @@ class PdfViewerContent extends StatelessWidget {
 
   final VoidCallback? onTapMainDocArea;
 
+  final bool useHybridComposition;
+
   const PdfViewerContent({
     super.key,
     required this.documentPath,
     this.onTapMainDocArea,
+    this.useHybridComposition = false,
   });
 
   // static const double _sliderBarWidth = 22;
@@ -74,7 +77,7 @@ class PdfViewerContent extends StatelessWidget {
       child: CPDFReaderWidget(
         document: documentPath,
         configuration: pdfController.configuration.value!,
-        useHybridComposition: false,
+        useHybridComposition: useHybridComposition,
         onCreated: pdfController.setReaderController,
         onPageChanged: pdfController.onPageChanged,
         onTapMainDocAreaCallback: onTapMainDocArea,
@@ -87,27 +90,30 @@ class PdfViewerContent extends StatelessWidget {
     return Positioned(
       bottom: _indicatorBottomPadding,
       left: 20,
-      child: Obx(() {
-        final show = controller.state.isShowPageNum.value;
-        return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 150),
-          transitionBuilder: (child, animation) =>
-              FadeTransition(opacity: animation, child: child),
-          child: show
-              ? PdfIndicator(
-                  key: const ValueKey(true),
-                  onTap: () => showDialog(
-                    context: context,
-                    builder: (_) => const PageJumpDialog(),
-                  ),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withAlpha(200),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                )
-              : const SizedBox(key: ValueKey(false)),
-        );
-      }),
+      child: RepaintBoundary(
+        child: Obx(() {
+          final show = controller.state.isShowPageNum.value;
+          return AnimatedSwitcher(
+            duration: const Duration(milliseconds: 150),
+            transitionBuilder: (child, animation) =>
+                FadeTransition(opacity: animation, child: child),
+            child: show
+                ? PdfIndicator(
+                    key: const ValueKey(true),
+                    onTap: () => showDialog(
+                      context: context,
+                      builder: (_) => const PageJumpDialog(),
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          Theme.of(context).colorScheme.primary.withAlpha(200),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  )
+                : const SizedBox(key: ValueKey(false)),
+          );
+        }),
+      ),
     );
   }
 }

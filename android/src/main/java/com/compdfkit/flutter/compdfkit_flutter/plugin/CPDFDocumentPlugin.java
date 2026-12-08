@@ -62,6 +62,7 @@ import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.Ch
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.GET_PAGE_COUNT;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.GET_PAGE_ROTATION;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.GET_PAGE_SIZE;
+import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.GET_PAGE_COORDINATE_SPACE;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.GET_PAGE_TEXT;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.GET_PAGE_TEXT_IN_RECT;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.GET_PAGE_TEXT_LINES;
@@ -119,6 +120,12 @@ import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.Ch
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.WRITE_SIGNATURE;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.GET_LTV_READINESS;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.ADD_SIGNATURE_LTV;
+import com.compdfkit.flutter.compdfkit_flutter.bridge.CPDFArgumentException;
+import com.compdfkit.flutter.compdfkit_flutter.bridge.CPDFCallArgs;
+import com.compdfkit.flutter.compdfkit_flutter.bridge.CPDFCallDecoder;
+import com.compdfkit.flutter.compdfkit_flutter.bridge.CPDFMethodSpec;
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.DocumentSpecs;
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -268,10 +275,25 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
             result.error("-1", "CPDFReaderView isnull or CPDFDocument is null", null);
             return;
         }
+        CPDFMethodSpec spec = DocumentSpecs.find(call.method);
+        if (spec == null) {
+            result.notImplemented();
+            return;
+        }
+        try {
+            CPDFCallArgs args = CPDFCallDecoder.decode(call, spec);
+            handle(call, args, document, result);
+        } catch (CPDFArgumentException e) {
+            CPDFCallDecoder.reportError(result, e);
+        }
+    }
+
+    private void handle(@NonNull MethodCall call, @NonNull CPDFCallArgs args,
+            @NonNull CPDFDocument document, @NonNull Result result) {
         switch (call.method) {
             case OPEN_DOCUMENT: {
-                String filePath = call.argument("filePath");
-                String openPwd = call.argument("password");
+                String filePath = args.string(Keys.OPEN_FILE_PATH);
+                String openPwd = args.string(Keys.PASSWORD);
                 DocumentOpenOps.OpenResult openResult = DocumentOpenOps.open(documentContext,
                         filePath, openPwd);
                 result.success(DocumentOpenOps.toFlutterResult(openResult.getError()));
@@ -294,7 +316,7 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 result.success(DocumentInfoOps.checkOwnerUnlocked(documentContext));
                 break;
             case CHECK_OWNER_PASSWORD: {
-                String password = call.argument("password");
+                String password = args.string(Keys.PASSWORD);
                 result.success(DocumentInfoOps.checkOwnerPassword(documentContext, password));
                 break;
             }
@@ -324,17 +346,18 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 DocumentRenderOps.renderAnnotationAppearance(documentContext, call, result);
                 break;
             case SAVE: {
-                boolean saveIncremental = call.argument("save_incremental");
-                boolean fontSubSet = call.argument("font_sub_set");
+                boolean saveIncremental = args.bool(Keys.SAVE_INCREMENTAL);
+                boolean fontSubSet = args.bool(Keys.FONT_SUB_SET);
                 DocumentTaskOps.saveAsync(documentContext, saveIncremental, fontSubSet, result);
                 break;
             }
             case SAVE_AS: {
-                String savePath = call.argument("save_path");
-                boolean removeSecurity = call.argument("remove_security");
-                boolean fontSubSet = call.argument("font_sub_set");
+                String savePath = args.string(Keys.SAVE_PATH);
+                boolean removeSecurity = args.bool(Keys.REMOVE_SECURITY);
+                boolean fontSubSet = args.bool(Keys.FONT_SUB_SET);
+                boolean preserveSource = Boolean.TRUE.equals(call.argument(Keys.PRESERVE_SOURCE));
                 DocumentTaskOps.saveAsAsync(documentContext, savePath, removeSecurity,
-                        fontSubSet, result);
+                        fontSubSet, preserveSource, result);
                 break;
             }
             case PRINT:
@@ -344,11 +367,11 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 DocumentTaskOps.removePasswordAsync(documentContext, result);
                 break;
             case SET_PASSWORD:
-                String userPassword = call.argument("user_password");
-                String ownerPassword = call.argument("owner_password");
-                boolean allowsPrinting = call.argument("allows_printing");
-                boolean allowsCopying = call.argument("allows_copying");
-                String encryptAlgo = call.argument("encrypt_algo");
+                String userPassword = args.string(Keys.USER_PASSWORD);
+                String ownerPassword = args.string(Keys.OWNER_PASSWORD);
+                boolean allowsPrinting = args.bool(Keys.ALLOWS_PRINTING);
+                boolean allowsCopying = args.bool(Keys.ALLOWS_COPYING);
+                String encryptAlgo = args.string(Keys.ENCRYPT_ALGO);
                 DocumentTaskOps.setPasswordAsync(documentContext, userPassword, ownerPassword,
                         allowsPrinting, allowsCopying, encryptAlgo, result);
                 break;
@@ -442,8 +465,8 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             case FLATTEN_ALL_PAGES:
                 try {
-                    String flttenSavePath = call.argument("save_path");
-                    boolean fontSubset = call.argument("font_subset");
+                    String flttenSavePath = args.string(Keys.SAVE_PATH);
+                    boolean fontSubset = args.bool(Keys.FONT_SUBSET);
                     boolean saveResult = DocumentTransferOps.flattenAllPages(documentContext,
                             flttenSavePath, fontSubset);
                     if (!saveResult) {
@@ -464,10 +487,10 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 }
                 break;
             case IMPORT_DOCUMENT: {
-                String importFilePath = call.argument("file_path");
-                ArrayList<Integer> pages = call.argument("pages");
-                int insertPosition = call.argument("insert_position");
-                String password = call.argument("password");
+                String importFilePath = args.string(Keys.FILE_PATH);
+                ArrayList<Integer> pages = args.intList(Keys.PAGES);
+                int insertPosition = args.intValue(Keys.INSERT_POSITION);
+                String password = args.string(Keys.PASSWORD);
 
                 boolean importResult = DocumentTransferOps.importDocument(documentContext,
                         importFilePath, pages, insertPosition, password);
@@ -478,9 +501,9 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             }
             case INSERT_BLANK_PAGE: {
-                int pageIndex = call.argument("page_index");
-                int width = call.argument("page_width");
-                int height = call.argument("page_height");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                int width = args.intValue(Keys.PAGE_WIDTH);
+                int height = args.intValue(Keys.PAGE_HEIGHT);
                 boolean insertBlankResult = DocumentPageOps.insertBlankPage(documentContext,
                         pageIndex, width, height);
                 if (insertBlankResult) {
@@ -490,8 +513,8 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             }
             case COPY_PAGE: {
-                int pageIndex = call.argument("page_index");
-                int insertIndex = call.argument("insert_index");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                int insertIndex = args.intValue(Keys.INSERT_INDEX);
                 boolean copyPageResult = DocumentPageOps.copyPage(documentContext, pageIndex,
                         insertIndex);
                 if (copyPageResult) {
@@ -501,8 +524,8 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             }
             case SPLIT_DOCUMENT_PAGES: {
-                String savePath = call.argument("save_path");
-                ArrayList<Integer> pages = call.argument("pages");
+                String savePath = args.string(Keys.SAVE_PATH);
+                ArrayList<Integer> pages = args.intList(Keys.PAGES);
                 if (pages == null || pages.isEmpty()) {
                     result.error("SPLIT_DOCUMENT_FAIL",
                             "The number of pages must be greater than 1", "");
@@ -520,8 +543,8 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             }
             case EXTRACT_IMAGES: {
-                String directoryPath = call.argument("directory_path");
-                ArrayList<Integer> pages = call.argument("pages");
+                String directoryPath = args.string(Keys.DIRECTORY_PATH);
+                ArrayList<Integer> pages = args.intList(Keys.PAGES);
                 if (TextUtils.isEmpty(directoryPath)) {
                     result.error("EXTRACT_IMAGES_FAIL", "directory_path is empty", null);
                     return;
@@ -556,88 +579,88 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             }
             case ADD_ANNOTATION_REPLY: {
-                int pageIndex = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
-                String content = call.argument("content");
-                String title = call.argument("title");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
+                String content = args.string(Keys.CONTENT);
+                String title = args.string(Keys.TITLE);
                 DocumentAnnotationOps.addAnnotationReply(documentContext, pageIndex, annotPtr,
                         content, title, result);
                 break;
             }
             case GET_ANNOTATION_REPLIES: {
-                int pageIndex = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
                 DocumentAnnotationOps.getAnnotationReplies(documentContext, pageIndex, annotPtr,
                         result);
                 break;
             }
             case UPDATE_ANNOTATION_REPLY: {
-                int pageIndex = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
-                String nativeId = call.argument("native_id");
-                String replyKey = call.argument("reply_key");
-                String parentUuid = call.argument("parent_uuid");
-                String content = call.argument("content");
-                String title = call.argument("title");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
+                String nativeId = args.string(Keys.NATIVE_ID);
+                String replyKey = args.string(Keys.REPLY_KEY);
+                String parentUuid = args.string(Keys.PARENT_UUID);
+                String content = args.string(Keys.CONTENT);
+                String title = args.string(Keys.TITLE);
                 DocumentAnnotationOps.updateAnnotationReply(documentContext, pageIndex, annotPtr,
                         nativeId, replyKey, parentUuid, content, title, result);
                 break;
             }
             case REMOVE_ANNOTATION_REPLY: {
-                int pageIndex = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
-                String nativeId = call.argument("native_id");
-                String replyKey = call.argument("reply_key");
-                String parentUuid = call.argument("parent_uuid");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
+                String nativeId = args.string(Keys.NATIVE_ID);
+                String replyKey = args.string(Keys.REPLY_KEY);
+                String parentUuid = args.string(Keys.PARENT_UUID);
                 DocumentAnnotationOps.removeAnnotationReply(documentContext, pageIndex, annotPtr,
                         nativeId, replyKey, parentUuid, result);
                 break;
             }
             case REMOVE_ALL_ANNOTATION_REPLIES: {
-                int pageIndex = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
                 DocumentAnnotationOps.removeAllAnnotationReplies(documentContext, pageIndex,
                         annotPtr, result);
                 break;
             }
             case SET_ANNOTATION_MARK_STATE: {
-                int pageIndex = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
-                String nativeId = call.argument("native_id");
-                String replyKey = call.argument("reply_key");
-                String parentUuid = call.argument("parent_uuid");
-                String markState = call.argument("mark_state");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
+                String nativeId = args.string(Keys.NATIVE_ID);
+                String replyKey = args.string(Keys.REPLY_KEY);
+                String parentUuid = args.string(Keys.PARENT_UUID);
+                String markState = args.string(Keys.MARK_STATE);
                 DocumentAnnotationOps.setAnnotationMarkState(documentContext, pageIndex, annotPtr,
                         nativeId, replyKey, parentUuid, markState, result);
                 break;
             }
             case GET_ANNOTATION_MARK_STATE: {
-                int pageIndex = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
-                String nativeId = call.argument("native_id");
-                String replyKey = call.argument("reply_key");
-                String parentUuid = call.argument("parent_uuid");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
+                String nativeId = args.string(Keys.NATIVE_ID);
+                String replyKey = args.string(Keys.REPLY_KEY);
+                String parentUuid = args.string(Keys.PARENT_UUID);
                 DocumentAnnotationOps.getAnnotationMarkState(documentContext, pageIndex, annotPtr,
                         nativeId, replyKey, parentUuid, result);
                 break;
             }
             case SET_ANNOTATION_REVIEW_STATE: {
-                int pageIndex = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
-                String nativeId = call.argument("native_id");
-                String replyKey = call.argument("reply_key");
-                String parentUuid = call.argument("parent_uuid");
-                String reviewState = call.argument("review_state");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
+                String nativeId = args.string(Keys.NATIVE_ID);
+                String replyKey = args.string(Keys.REPLY_KEY);
+                String parentUuid = args.string(Keys.PARENT_UUID);
+                String reviewState = args.string(Keys.REVIEW_STATE);
                 DocumentAnnotationOps.setAnnotationReviewState(documentContext, pageIndex, annotPtr,
                         nativeId, replyKey, parentUuid, reviewState, result);
                 break;
             }
             case GET_ANNOTATION_REVIEW_STATE: {
-                int pageIndex = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
-                String nativeId = call.argument("native_id");
-                String replyKey = call.argument("reply_key");
-                String parentUuid = call.argument("parent_uuid");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
+                String nativeId = args.string(Keys.NATIVE_ID);
+                String replyKey = args.string(Keys.REPLY_KEY);
+                String parentUuid = args.string(Keys.PARENT_UUID);
                 DocumentAnnotationOps.getAnnotationReviewState(documentContext, pageIndex, annotPtr,
                         nativeId, replyKey, parentUuid, result);
                 break;
@@ -649,8 +672,8 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
             }
             case REMOVE_ANNOTATION:
             case REMOVE_WIDGET: {
-                int pageIndex = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
+                int pageIndex = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
                 DocumentAnnotationOps.removeAnnotation(documentContext, pageIndex, annotPtr,
                         result);
                 break;
@@ -669,17 +692,17 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 result.success(DocumentOutlineOps.removeOutline(documentContext, outlineUUid));
                 break;
             case UPDATE_OUTLINE: {
-                String uid = call.argument("uuid");
-                String title = call.argument("title");
-                int destPageIndex = call.argument("page_index");
+                String uid = args.string(Keys.UUID);
+                String title = args.string(Keys.TITLE);
+                int destPageIndex = args.intValue(Keys.PAGE_INDEX);
                 result.success(DocumentOutlineOps.updateOutline(documentContext, uid, title,
                         destPageIndex));
                 break;
             }
             case MOVE_TO_OUTLINE: {
-                String uid = call.argument("uuid");
-                int insertIndex = call.argument("insert_index");
-                String parentUid = call.argument("new_parent_uuid");
+                String uid = args.string(Keys.UUID);
+                int insertIndex = args.intValue(Keys.INSERT_INDEX);
+                String parentUid = args.string(Keys.NEW_PARENT_UUID);
                 result.success(DocumentOutlineOps.moveToOutline(documentContext, uid, parentUid,
                         insertIndex));
                 break;
@@ -696,15 +719,15 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 result.success(DocumentOutlineOps.getBookmarks(documentContext));
                 break;
             case ADD_BOOKMARK:
-                String title = call.argument("title");
-                int bookMarkPageIndex = call.argument("page_index");
+                String title = args.string(Keys.TITLE);
+                int bookMarkPageIndex = args.intValue(Keys.PAGE_INDEX);
                 boolean addResult = DocumentOutlineOps.addBookmark(documentContext, title,
                         bookMarkPageIndex);
                 result.success(addResult);
                 break;
             case UPDATE_BOOKMARK: {
-                String editTitle = call.argument("title");
-                String uuid = call.argument("uuid");
+                String editTitle = args.string(Keys.TITLE);
+                String uuid = args.string(Keys.UUID);
                 boolean updateResult = DocumentOutlineOps.updateBookmark(documentContext, uuid,
                         editTitle);
                 result.success(updateResult);
@@ -713,15 +736,18 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
             case RENDER_PAGE:
                 DocumentRenderOps.renderPageToImage(documentContext, call, result);
                 break;
+            case GET_PAGE_COORDINATE_SPACE:
+                result.success(DocumentPageOps.getPageCoordinateSpace(documentContext, (int) call.arguments));
+                break;
             case GET_PAGE_SIZE:
-                int page = call.argument("page_index");
+                int page = args.intValue(Keys.PAGE_INDEX);
                 result.success(DocumentPageOps.getPageSize(documentContext, page));
                 break;
             case INSERT_IMAGE_WITH_PATH: {
-                int index = call.argument("page_index");
-                int width = call.argument("page_width");
-                int height = call.argument("page_height");
-                String imagePath = call.argument("image_path");
+                int index = args.intValue(Keys.PAGE_INDEX);
+                int width = args.intValue(Keys.PAGE_WIDTH);
+                int height = args.intValue(Keys.PAGE_HEIGHT);
+                String imagePath = args.string(Keys.IMAGE_PATH);
                 boolean insertResult = DocumentPageOps.insertImageWithPath(documentContext, index,
                         width, height, imagePath);
                 if (insertResult) {
@@ -740,8 +766,8 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             }
             case SET_PAGE_ROTATION: {
-                int _pageIndex = call.argument("page_index");
-                int rotation = call.argument("rotation");
+                int _pageIndex = args.intValue(Keys.PAGE_INDEX);
+                int rotation = args.intValue(Keys.ROTATION);
                 try {
                     result.success(
                             DocumentPageOps.setPageRotation(documentContext, _pageIndex, rotation));
@@ -761,8 +787,8 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             }
             case MOVE_PAGE: {
-                int sourcePageIndex = call.argument("from_index");
-                int targetPageIndex = call.argument("to_index");
+                int sourcePageIndex = args.intValue(Keys.FROM_INDEX);
+                int targetPageIndex = args.intValue(Keys.TO_INDEX);
                 result.success(
                         DocumentPageOps.movePage(documentContext, sourcePageIndex, targetPageIndex));
                 break;
@@ -784,8 +810,8 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 result.success(DocumentInfoOps.isLocked(documentContext));
                 break;
             case SEARCH_TEXT:
-                String keywords = call.argument("keywords");
-                int options = call.argument("search_options");
+                String keywords = args.string(Keys.KEYWORDS);
+                int options = args.intValue(Keys.SEARCH_OPTIONS);
                 result.success(DocumentSearchOps.searchText(documentContext, keywords, options));
                 break;
             case SEARCH_TEXT_SELECTION:
@@ -800,7 +826,7 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 result.success(DocumentSearchOps.getSearchText(documentContext, call));
                 break;
             case GET_PAGE_TEXT: {
-                int pageIndex1 = call.argument("page_index");
+                int pageIndex1 = args.intValue(Keys.PAGE_INDEX);
                 try {
                     result.success(DocumentTextOps.getPageText(documentContext, pageIndex1));
                 } catch (IllegalArgumentException e) {
@@ -809,8 +835,8 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             }
             case GET_PAGE_TEXT_IN_RECT: {
-                int pageIndex1 = call.argument("page_index");
-                HashMap<String, Object> rect = call.argument("rect");
+                int pageIndex1 = args.intValue(Keys.PAGE_INDEX);
+                HashMap<String, Object> rect = args.map(Keys.RECT);
                 try {
                     result.success(
                             DocumentTextOps.getPageTextInRect(documentContext, pageIndex1, rect));
@@ -820,7 +846,7 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             }
             case GET_PAGE_TEXT_LINES: {
-                int pageIndex1 = call.argument("page_index");
+                int pageIndex1 = args.intValue(Keys.PAGE_INDEX);
                 try {
                     result.success(DocumentTextOps.getPageTextLines(documentContext, pageIndex1));
                 } catch (IllegalArgumentException e) {
@@ -829,16 +855,16 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             }
             case UPDATE_ANNOTATION: {
-                int pageIndex1 = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
-                HashMap<String, Object> properties = call.argument("data");
+                int pageIndex1 = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
+                HashMap<String, Object> properties = args.map(Keys.DATA);
                 DocumentAnnotationOps.updateAnnotation(documentContext, pageIndex1, annotPtr,
-                        properties, result);
+                        properties, Boolean.TRUE.equals(call.argument("contents_only")), result);
                 break;
             }
             case APPLY_REDACTION: {
-                int pageIndex1 = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
+                int pageIndex1 = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
                 DocumentAnnotationOps.applyRedaction(documentContext, pageIndex1, annotPtr, result);
                 break;
             }
@@ -847,17 +873,17 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 break;
             }
             case UPDATE_WIDGET: {
-                int pageIndex1 = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
-                HashMap<String, Object> properties = call.argument("data");
+                int pageIndex1 = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
+                HashMap<String, Object> properties = args.map(Keys.DATA);
                 DocumentAnnotationOps.updateWidget(documentContext, pageIndex1, annotPtr,
-                        properties, result);
+                        properties, Boolean.TRUE.equals(call.argument("value_only")), result);
                 break;
             }
             case ADD_WIDGET_IMAGE_SIGNATURE: {
-                int pageIndex1 = call.argument("page_index");
-                String annotPtr = call.argument("uuid");
-                String imagePath = call.argument("image_path");
+                int pageIndex1 = args.intValue(Keys.PAGE_INDEX);
+                String annotPtr = args.string(Keys.UUID);
+                String imagePath = args.string(Keys.IMAGE_PATH);
                 DocumentAnnotationOps.addWidgetImageSignature(documentContext, pageIndex1,
                         annotPtr, imagePath, result);
                 break;
@@ -866,22 +892,22 @@ public class CPDFDocumentPlugin extends BaseMethodChannelPlugin {
                 DocumentDigitalSignatureOps.writeSignature(documentContext, call, result);
                 break;
             case REMOVE_EDIT_AREA: {
-                int pageIndex1 = call.argument("page_index");
-                String uuid1 = call.argument("uuid");
-                String editAreaType = call.argument("type");
+                int pageIndex1 = args.pageIndex(Keys.PAGE_INDEX, document.getPageCount());
+                String uuid1 = args.string(Keys.UUID);
+                String editAreaType = args.string(Keys.TYPE);
                 DocumentEditAreaOps.removeEditArea(documentContext, pageIndex1, uuid1,
                         editAreaType, result);
                 break;
             }
             case ADD_ANNOTATIONS: {
-                ArrayList<HashMap<String, Object>> annotList = call.argument("annotations");
+                ArrayList<HashMap<String, Object>> annotList = args.mapList(Keys.ANNOTATIONS);
                 boolean addResult1 = DocumentAnnotationOps.addAnnotations(documentContext,
                         annotList);
                 result.success(addResult1);
                 break;
             }
             case ADD_WIDGETS: {
-                ArrayList<HashMap<String, Object>> widgetList = call.argument("widgets");
+                ArrayList<HashMap<String, Object>> widgetList = args.mapList(Keys.WIDGETS);
                 boolean addResult1 = DocumentAnnotationOps.addWidgets(documentContext,
                         widgetList);
                 result.success(addResult1);

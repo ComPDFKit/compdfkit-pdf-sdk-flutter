@@ -74,7 +74,10 @@ class _EditAnnotationPage extends ExampleBase {
 }
 
 class _EditAnnotationPageState extends ExampleBaseState<_EditAnnotationPage> {
-  static const List<String> _menuActions = ['Edit Properties'];
+  static const List<String> _menuActions = [
+    'Edit Properties',
+    'Edit Note Contents'
+  ];
 
   @override
   String get pageTitle => 'Edit Annotation';
@@ -98,9 +101,48 @@ class _EditAnnotationPageState extends ExampleBaseState<_EditAnnotationPage> {
   @override
   void handleMenuAction(String action, CPDFReaderWidgetController controller) {
     switch (action) {
+      case 'Edit Note Contents':
+        _handleEditNoteContents(controller);
+        break;
       case 'Edit Properties':
         _handleEditAnnotationProperties(controller);
         break;
+    }
+  }
+
+  Future<void> _handleEditNoteContents(
+      CPDFReaderWidgetController controller) async {
+    try {
+      final document = controller.document;
+      for (var page = 0; page < await document.getPageCount(); page++) {
+        final notes = (await document.pageAtIndex(page).getAnnotations())
+            .whereType<CPDFNoteAnnotation>();
+        if (notes.isEmpty) {
+          continue;
+        }
+        final note = notes.first;
+        note.content =
+            'Contents updated without replaying appearance properties.';
+        final success =
+            await document.updateAnnotation(note, contentsOnly: true);
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(success
+                ? 'Updated note contents on page ${page + 1}.'
+                : 'The SDK rejected the content update.')));
+        return;
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('No note annotation was found.')));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Content update failed: $error')));
+      }
     }
   }
 

@@ -6,6 +6,7 @@
 // This notice may not be removed from this file.
 
 import 'package:compdfkit_flutter/document/optimize/cpdf_compress_algorithm.dart';
+import 'package:compdfkit_flutter/document/optimize/cpdf_optimize_contract.dart';
 
 /// Downsampling and compression settings for one class of images.
 ///
@@ -37,21 +38,36 @@ class CPDFOptimizeImageOptions {
   final CPDFCompressAlgorithm compressAlgorithm;
 
   Map<String, dynamic> toJson() => {
-        'upper_ppi': upperPpi,
-        'target_ppi': targetPpi,
-        'quality': quality,
-        'block_size': blockSize,
-        'compress_algorithm': compressAlgorithm.value,
+        CPDFOptimizeContract.upperPpi: upperPpi,
+        CPDFOptimizeContract.targetPpi: targetPpi,
+        CPDFOptimizeContract.quality: quality,
+        CPDFOptimizeContract.blockSize: blockSize,
+        CPDFOptimizeContract.compressAlgorithm: compressAlgorithm.value,
       };
 
-  factory CPDFOptimizeImageOptions.fromJson(Map<dynamic, dynamic> json) {
+  /// Parses one image class payload.
+  ///
+  /// A missing entry takes its value from [fallback], which defaults to the
+  /// contract default for color images. `CPDFOptimizeOptions.fromJson` passes
+  /// the default of the matching image class.
+  factory CPDFOptimizeImageOptions.fromJson(
+    Map<dynamic, dynamic> json, {
+    CPDFOptimizeImageOptions fallback =
+        CPDFOptimizeContract.defaultColorImageOptions,
+  }) {
+    final algorithm = json[CPDFOptimizeContract.compressAlgorithm];
     return CPDFOptimizeImageOptions(
-      upperPpi: (json['upper_ppi'] as num?)?.toInt() ?? 0,
-      targetPpi: (json['target_ppi'] as num?)?.toInt() ?? 0,
-      quality: (json['quality'] as num?)?.toInt() ?? 0,
-      blockSize: (json['block_size'] as num?)?.toInt() ?? 0,
-      compressAlgorithm:
-          CPDFCompressAlgorithm.fromValue(json['compress_algorithm'] as String?),
+      upperPpi: (json[CPDFOptimizeContract.upperPpi] as num?)?.toInt() ??
+          fallback.upperPpi,
+      targetPpi: (json[CPDFOptimizeContract.targetPpi] as num?)?.toInt() ??
+          fallback.targetPpi,
+      quality: (json[CPDFOptimizeContract.quality] as num?)?.toInt() ??
+          fallback.quality,
+      blockSize: (json[CPDFOptimizeContract.blockSize] as num?)?.toInt() ??
+          fallback.blockSize,
+      compressAlgorithm: algorithm is String
+          ? CPDFCompressAlgorithm.fromValue(algorithm)
+          : fallback.compressAlgorithm,
     );
   }
 

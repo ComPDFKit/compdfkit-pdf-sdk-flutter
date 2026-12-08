@@ -32,7 +32,7 @@ public class CPDFPlatformView implements PlatformView {
 
     public CPDFPlatformView(Context context, BinaryMessenger binaryMessenger, int viewId,
             Map<String, Object> creationParams) {
-        Log.e(LOG_TAG, "CPDFPlatformView: create CPDFDocumentFragment binding");
+        Log.d(LOG_TAG, "CPDFPlatformView: create CPDFDocumentFragment binding");
         platformViewBinding = CPDFPlatformViewBinding.create(context, creationParams);
         fragmentContainerView = platformViewBinding.getContainerView();
         CPDFDocumentFragment documentFragment = platformViewBinding.getDocumentFragment();
@@ -60,7 +60,7 @@ public class CPDFPlatformView implements PlatformView {
 
     @Override
     public void dispose() {
-        Log.e(LOG_TAG, "CPDFPlatformView: dispose()");
+        Log.d(LOG_TAG, "CPDFPlatformView: dispose()");
         if (methodChannel != null) {
             methodChannel.unregister();
             methodChannel = null;

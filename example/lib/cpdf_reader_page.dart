@@ -29,11 +29,11 @@ class CPDFReaderPage extends StatefulWidget {
   final void Function()? onIOSClickBackPressed;
   final void Function()? onTapMainDocAreaCallback;
   final void Function(String identifier)? onCustomToolbarItemTappedCallback;
-    final void Function()? onSearchBackButtonTappedCallback;
-    final void Function(CPDFAnnotationType type)?
+  final void Function()? onSearchBackButtonTappedCallback;
+  final void Function(CPDFAnnotationType type)?
       onAnnotationStyleDialogDismissedCallback;
-    final void Function(CPDFFormType type)? onFormStyleDialogDismissedCallback;
-    final void Function(CPDFEditAreaType type)?
+  final void Function(CPDFFormType type)? onFormStyleDialogDismissedCallback;
+  final void Function(CPDFEditAreaType type)?
       onContentEditorStyleDialogDismissedCallback;
   final void Function(CPDFAnnotationType type, CPDFAnnotation? annotation)?
       onAnnotationCreationPreparedCallback;
@@ -41,7 +41,8 @@ class CPDFReaderPage extends StatefulWidget {
   final CPDFOnCustomContextMenuItemTappedCallback?
       onCustomContextMenuItemTappedCallback;
 
-  final CPDFOnAddWatermarkDialogDismissedCallback? onAddWatermarkDialogDismissedCallback;
+  final CPDFOnAddWatermarkDialogDismissedCallback?
+      onAddWatermarkDialogDismissedCallback;
 
   final List<Widget> Function(CPDFReaderWidgetController controller)?
       appBarActions;
@@ -141,13 +142,13 @@ class _CPDFReaderPageState extends State<CPDFReaderPage> {
           onIOSClickBackPressed: widget.onIOSClickBackPressed,
           onCustomToolbarItemTappedCallback:
               widget.onCustomToolbarItemTappedCallback,
-            onSearchBackButtonTappedCallback:
+          onSearchBackButtonTappedCallback:
               widget.onSearchBackButtonTappedCallback,
-            onAnnotationStyleDialogDismissedCallback:
+          onAnnotationStyleDialogDismissedCallback:
               widget.onAnnotationStyleDialogDismissedCallback,
-            onFormStyleDialogDismissedCallback:
+          onFormStyleDialogDismissedCallback:
               widget.onFormStyleDialogDismissedCallback,
-            onContentEditorStyleDialogDismissedCallback:
+          onContentEditorStyleDialogDismissedCallback:
               widget.onContentEditorStyleDialogDismissedCallback,
           onAnnotationCreationPreparedCallback:
               widget.onAnnotationCreationPreparedCallback,

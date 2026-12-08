@@ -1,0 +1,12 @@
+<xfdf xmlns="http://ns.adobe.com/xfdf/" xml:space="preserve">
+    <annots>
+        <text page="0" color="#FF0000" date="D:20261013195333+08'00'" flags="print" name="073f6b34-c0e1-4fed-a3e4-528e2f5b6d50" rect="100,718,124,742" title="Guest" creationdate="D:20261013195333+08'00'" opacity="1.000000" interior-opacity="0.000000" icon="Comment">
+            <contents>M2 XFDF audit</contents>
+        </text>
+        <text page="0" date="D:20261013195333+08'00'" flags="print,nozoom,norotate" name="f28b3162-9265-45f4-9700-4bc4362f9083" rect="100,718,124,742" title="Reviewer" creationdate="D:20261013195333+08'00'" opacity="1.000000" interior-opacity="0.000000" icon="Note" inreplyto="073f6b34-c0e1-4fed-a3e4-528e2f5b6d50">
+            <contents>M2 XFDF audit reply</contents>
+        </text>
+        </annots>
+    <f href="" />
+    <ids original="E65F43D2E039DF5913B61F59D46DC2CA" modified="B5DB90CCB615AE12754F0B0DE0470228" />
+</xfdf>

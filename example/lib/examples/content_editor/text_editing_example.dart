@@ -80,7 +80,7 @@ class _TextEditingPageState extends ExampleBaseState<_TextEditingPage> {
           annotationAuthor: PreferencesService.documentAuthor,
         ),
         toolbarConfig: CPDFToolbarConfig(
-          mainToolbarVisible:false,
+          mainToolbarVisible: false,
           contentEditorToolbarVisible: false,
         ),
         readerViewConfig: CPDFReaderViewConfig(

@@ -8,6 +8,7 @@
  */
 package com.compdfkit.flutter.compdfkit_flutter.sdk;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import android.content.Context;
 import android.text.TextUtils;
 import androidx.annotation.NonNull;
@@ -16,6 +17,7 @@ import com.compdfkit.core.signature.CPDFOwnerInfo;
 import com.compdfkit.core.signature.CPDFSignature;
 import com.compdfkit.core.signature.CPDFX509;
 import com.compdfkit.flutter.compdfkit_flutter.bridge.ThreadDispatch;
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.SignatureErrorCode;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import java.util.HashMap;
@@ -26,12 +28,12 @@ public final class SdkCertificateOps {
 
     public static void generate(@NonNull MethodCall call, @NonNull MethodChannel.Result result) {
         Map<String, Object> request = call.arguments();
-        Map<String, Object> subject = request == null ? null : (Map<String, Object>) request.get("subject");
-        String password = string(request, "password");
-        String outputPath = string(request, "output_path");
-        int usage = number(request, "usage", 1);
+        Map<String, Object> subject = request == null ? null : (Map<String, Object>) request.get(Keys.SUBJECT);
+        String password = string(request, Keys.PASSWORD);
+        String outputPath = string(request, Keys.OUTPUT_PATH);
+        int usage = number(request, Keys.USAGE, 1);
         if (subject == null || TextUtils.isEmpty(password) || TextUtils.isEmpty(outputPath)) {
-            result.error("INVALID_CERTIFICATE_REQUEST", "Certificate request is incomplete", null);
+            result.error(SignatureErrorCode.INVALID_CERTIFICATE_REQUEST, "Certificate request is incomplete", null);
             return;
         }
         ThreadDispatch.runIo(() -> {
@@ -43,14 +45,14 @@ public final class SdkCertificateOps {
 
     public static void check(@NonNull MethodCall call, @NonNull MethodChannel.Result result) {
         ThreadDispatch.runIo(() -> result.success(CPDFSignature.checkPKCS12Password(
-                argument(call, "path"), argument(call, "password"))));
+                argument(call, Keys.PATH), argument(call, Keys.PASSWORD))));
     }
 
     public static void load(@NonNull Context context, @NonNull MethodCall call,
             @NonNull MethodChannel.Result result) {
         ThreadDispatch.runIo(() -> {
             CPDFX509 certificate = CPDFSignature.getX509ByPKCS12Cert(
-                    argument(call, "path"), argument(call, "password"));
+                    argument(call, Keys.PATH), argument(call, Keys.PASSWORD));
             if (certificate == null || !certificate.isValid()) {
                 result.success(null);
                 return;
@@ -73,7 +75,7 @@ public final class SdkCertificateOps {
     }
 
     public static void configure(@NonNull MethodCall call, @NonNull MethodChannel.Result result) {
-        result.error("UNSUPPORTED_CERTIFICATE_DIRECTORY_CONFIGURATION",
+        result.error(SignatureErrorCode.UNSUPPORTED_CERTIFICATE_DIRECTORY_CONFIGURATION,
                 "Android manages certificate directories inside the application sandbox", null);
     }
 
@@ -81,7 +83,7 @@ public final class SdkCertificateOps {
             @NonNull MethodChannel.Result result) {
         ThreadDispatch.runIo(() -> {
             CPDFX509 certificate = CPDFSignature.getX509ByPKCS12Cert(
-                    argument(call, "path"), argument(call, "password"));
+                    argument(call, Keys.PATH), argument(call, Keys.PASSWORD));
             result.success(certificate != null && certificate.isValid()
                     && certificate.addToTrustedCertificates(context));
         });

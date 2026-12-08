@@ -124,8 +124,8 @@ class _RenderAnnotationAppearancePageState
           showDeleteAction: false,
           onAnnotationTap: (sheetContext, annotation) async {
             try {
-              final imageData = await controller.document
-                  .renderAnnotationAppearance(
+              final imageData =
+                  await controller.document.renderAnnotationAppearance(
                 annotation,
                 options: const CPDFAnnotationRenderOptions(
                   compression: CPDFPageCompression.png,

@@ -5,16 +5,10 @@
 // UNAUTHORIZED REPRODUCTION OR DISTRIBUTION IS SUBJECT TO CIVIL AND CRIMINAL PENALTIES.
 // This notice may not be removed from this file.
 
-import 'dart:io';
-
-import 'package:compdfkit_flutter/compdfkit.dart';
-import 'package:compdfkit_flutter/util/cpdf_file_util.dart';
 import 'package:flutter/widgets.dart';
 
-import '../constants/asset_paths.dart';
-import '../utils/file_util.dart';
-import '../utils/platform_capability.dart';
 import '../utils/preferences_service.dart';
+import 'global_initializer_platform.dart';
 
 /// Global Initializer
 ///
@@ -58,12 +52,7 @@ class GlobalInitializer {
     _initializing = true;
     try {
       await _initPreferences();
-      if (PlatformCapability.supportsComPDFKitNative) {
-        await _initFontDir();
-        await _initLicense();
-      } else {
-        debugPrint('GlobalInitializer: Skip SDK initialization on Web');
-      }
+      await initializePlatformSdk();
       _initialized = true;
       debugPrint('GlobalInitializer: All components initialized successfully');
     } catch (e) {
@@ -78,23 +67,6 @@ class GlobalInitializer {
   Future<void> _initPreferences() async {
     await PreferencesService.init();
     debugPrint('GlobalInitializer: Preferences initialized');
-  }
-
-  /// Initialize font directory for PDF rendering
-  Future<void> _initFontDir() async {
-    final fontDir = await extractAssetFolder('extraFonts/');
-    await ComPDFKit.setImportFontDir(fontDir, addSysFont: true);
-    debugPrint('GlobalInitializer: Font directory initialized');
-  }
-
-  /// Initialize ComPDFKit license
-  Future<void> _initLicense() async {
-    final File licenseFile = await CPDFFileUtil.extractAsset(
-      AppAssets.licenseKeyFlutter,
-      shouldOverwrite: false,
-    );
-    final initResult = await ComPDFKit.initWithPath(licenseFile.path);
-    debugPrint('GlobalInitializer: SDK init result: $initResult');
   }
 
   /// Reset initialization state (useful for testing)

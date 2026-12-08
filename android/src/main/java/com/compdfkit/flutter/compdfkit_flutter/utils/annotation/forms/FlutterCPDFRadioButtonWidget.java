@@ -19,10 +19,15 @@ import java.util.HashMap;
 public class FlutterCPDFRadioButtonWidget extends FlutterCPDFBaseWidget {
 
   @Override
+  protected WidgetType widgetType() {
+    return WidgetType.Widget_RadioButton;
+  }
+
+  @Override
   public void covert(CPDFWidget widget, HashMap<String, Object> map) {
     CPDFRadiobuttonWidget radiobuttonWidget = (CPDFRadiobuttonWidget) widget;
-    map.put("type", "radioButton");
     map.put("isChecked", radiobuttonWidget.isChecked());
+    map.put("isValueKnown", true);
     map.put("checkStyle", CPDFEnumConvertUtil.checkStyleToString(radiobuttonWidget.getCheckStyle()));
     map.put("checkColor", CAppUtils.toHexColor(radiobuttonWidget.getColor()));
   }

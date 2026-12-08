@@ -31,7 +31,10 @@ class CPDFPageThumbnailOptions {
   /// Encoded image format.
   final CPDFPageCompression compression;
 
-  /// JPEG quality. PNG ignores this value.
+  /// JPEG quality from 1 to 100, passed to the native JPEG encoder.
+  ///
+  /// Only used when [compression] is [CPDFPageCompression.jpeg]; PNG ignores
+  /// this value and it does not affect PNG cache keys.
   final int jpegQuality;
 
   /// Cache behavior.

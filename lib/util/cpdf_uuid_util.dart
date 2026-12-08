@@ -8,12 +8,16 @@
  *
  */
 
-import 'dart:math';
-
+/// Generates opaque identifiers for standalone native document channels.
 class CpdfUuidUtil {
+  static int _lastId = 0;
+
+  /// Returns a numeric identifier unique within this Dart isolate.
+  /// A time-seeded logical counter prevents reuse during rapid creation and
+  /// clock rollback. The value is an opaque handle, not an event timestamp.
   static String generateShortUniqueId() {
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final random = Random().nextInt(1000);
-    return '$now${random.toString().padLeft(3, '0')}';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _lastId = now > _lastId ? now : _lastId + 1;
+    return _lastId.toString();
   }
 }

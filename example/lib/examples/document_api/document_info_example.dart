@@ -73,6 +73,18 @@ class _DocumentInfoExampleState
     applyLog('  Permissions: ${await document.getPermissions()}');
     applyLog('  Page count: ${await document.getPageCount()}');
 
+    if (await document.getPageCount() > 0) {
+      try {
+        final space = await document.getPageCoordinateSpace(0);
+        applyLog('  Page 0 visible size: ${space.viewSize}');
+        applyLog('  Page 0 rotation: ${space.rotation} degrees');
+        applyLog(
+            '  PDF origin in visible coordinates: ${space.toViewPoint(Offset.zero)}');
+      } catch (error) {
+        applyLog('  Page coordinate metrics unavailable: $error');
+      }
+    }
+
     final info = await document.getInfo();
     applyLog('  Info:');
     applyLog(const JsonEncoder.withIndent('  ').convert(info.toJson()));

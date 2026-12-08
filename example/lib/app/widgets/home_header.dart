@@ -14,10 +14,17 @@ import '../../constants/asset_paths.dart';
 /// Displays the ComPDFKit logo, title, subtitle and settings button.
 class HomeHeader extends StatelessWidget {
   /// Callback when settings button is tapped
-  final VoidCallback onSettingsTap;
+  final VoidCallback? onSettingsTap;
+
+  /// Platform-specific subtitle.
+  final String subtitle;
 
   /// Constructor
-  const HomeHeader({super.key, required this.onSettingsTap});
+  const HomeHeader({
+    super.key,
+    this.onSettingsTap,
+    this.subtitle = 'Flutter PDF SDK · Examples',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -28,55 +35,68 @@ class HomeHeader extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.asset(
-                  AppAssets.icLogo1,
-                  width: 48,
-                  height: 48,
-                  fit: BoxFit.cover,
+          Expanded(
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.asset(
+                    AppAssets.icLogo1,
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'ComPDF',
-                    style: textTheme.titleLarge
-                        ?.copyWith(fontSize: 22, fontWeight: FontWeight.w500),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ComPDF',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleLarge?.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Flutter PDF SDK · Examples',
-                    style: textTheme.bodySmall?.copyWith(
-                      fontSize: 13,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          InkWell(
-            onTap: onSettingsTap,
-            borderRadius: BorderRadius.circular(18),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(
-                Icons.settings,
-                size: 20,
-                color: colorScheme.onSurface,
-              ),
+                ),
+              ],
             ),
           ),
+          if (onSettingsTap != null) ...[
+            const SizedBox(width: 12),
+            InkWell(
+              onTap: onSettingsTap,
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(
+                  Icons.settings,
+                  size: 20,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

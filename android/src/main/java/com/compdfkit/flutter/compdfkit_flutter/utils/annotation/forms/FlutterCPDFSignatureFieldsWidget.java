@@ -25,8 +25,12 @@ import java.util.HashMap;
 public class FlutterCPDFSignatureFieldsWidget extends FlutterCPDFBaseWidget {
 
   @Override
+  protected WidgetType widgetType() {
+    return WidgetType.Widget_SignatureFields;
+  }
+
+  @Override
   public void covert(CPDFWidget widget, HashMap<String, Object> map) {
-    map.put("type", "signaturesFields");
     map.put("isSigned", ((CPDFSignatureWidget) widget).isSigned());
   }
 

@@ -141,6 +141,10 @@ enum CPDFAnnotationType {
   pictures,
   link,
   sound,
+
+  /// Closed polygon data; operation support must be checked separately.
+  /// **Since:** 3.3.0
+  polygon,
   redact,
   unknown;
 

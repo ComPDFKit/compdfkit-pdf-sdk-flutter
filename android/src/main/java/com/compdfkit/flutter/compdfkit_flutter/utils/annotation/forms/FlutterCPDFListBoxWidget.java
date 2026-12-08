@@ -24,9 +24,13 @@ import java.util.HashMap;
 public class FlutterCPDFListBoxWidget extends FlutterCPDFBaseWidget {
 
   @Override
+  protected WidgetType widgetType() {
+    return WidgetType.Widget_ListBox;
+  }
+
+  @Override
   public void covert(CPDFWidget widget, HashMap<String, Object> map) {
     CPDFListboxWidget listboxWidget = (CPDFListboxWidget) widget;
-    map.put("type", "listBox");
     ArrayList<HashMap<String, String>> options = new ArrayList<>();
     CPDFWidgetItem[] items = listboxWidget.getOptions();
     if (items != null && items.length > 0){
@@ -41,6 +45,9 @@ public class FlutterCPDFListBoxWidget extends FlutterCPDFBaseWidget {
     int[] selectedIndexes = listboxWidget.getSelectedIndexes();
     int index = (selectedIndexes != null && selectedIndexes.length > 0) ? selectedIndexes[0] : 0;
     map.put("selectItemAtIndex", index);
+    map.put("isSelectionKnown", selectedIndexes != null && selectedIndexes.length > 0
+        && index >= 0 && items != null && index < items.length);
+    map.put("isValueKnown", map.get("isSelectionKnown"));
     map.put("fontColor", CAppUtils.toHexColor(listboxWidget.getFontColor()));
     map.put("fontSize", listboxWidget.getFontSize());
 
@@ -75,11 +82,13 @@ public class FlutterCPDFListBoxWidget extends FlutterCPDFBaseWidget {
         HashMap<String, String> option = options.get(i);
         String text = option.get("text");
         String value = option.get("value");
-        optionItems[i] = new CPDFWidgetItem(text, value);
+        optionItems[i] = new CPDFWidgetItem(value, text);
       }
     }
     int selectItemAtIndex = (int) annotMap.get("selectItemAtIndex");
-    listBoxWidget.setOptionItems(optionItems);
+    if (!sameOptions(listBoxWidget.getOptions(), optionItems)) {
+      listBoxWidget.setOptionItems(optionItems);
+    }
     listBoxWidget.setSelectedIndexes(new int[]{selectItemAtIndex});
   }
 

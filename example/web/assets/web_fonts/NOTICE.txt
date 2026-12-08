@@ -1,0 +1,11 @@
+Roboto Regular, version 2.137 (2017)
+Copyright 2011 Google Inc. All Rights Reserved.
+Designer: Christian Robertson.
+Licensed under the Apache License, Version 2.0; see LICENSE-Roboto.txt.
+
+Copied without modification from Flutter 3.44.5:
+engine/src/flutter/txt/third_party/fonts/Roboto-Regular.ttf
+SHA-256: 79e851404657dac2106b3d22ad256d47824a9a5765458edb72c9102a45816d95
+
+This Web-only asset supplies the Flutter example host's Roboto fallback family.
+It is not a ComPDFKit PDF font and is not added to native asset manifests.

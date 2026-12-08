@@ -10,6 +10,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.document.ops;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import android.graphics.Color;
 import android.graphics.RectF;
 import android.text.TextUtils;
@@ -86,9 +87,9 @@ public final class DocumentHeaderFooterOps {
 
     @SuppressWarnings("unchecked")
     private static String apply(@NonNull MethodCall call, @NonNull CPDFHeaderFooter headerFooter) {
-        String pages = call.argument("pages");
-        Map<String, Object> margin = call.argument("margin");
-        List<Map<String, Object>> slots = call.argument("slots");
+        String pages = call.argument(Keys.PAGES);
+        Map<String, Object> margin = call.argument(Keys.MARGIN);
+        List<Map<String, Object>> slots = call.argument(Keys.SLOTS);
         if (TextUtils.isEmpty(pages)) {
             return "Header/footer pages cannot be empty.";
         }

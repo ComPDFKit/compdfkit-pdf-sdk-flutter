@@ -157,7 +157,7 @@ class LinkActionData {
           'Print Document',
           'Print the current document',
           'Print',
-        ),  
+        ),
     };
 
     return LinkActionData(

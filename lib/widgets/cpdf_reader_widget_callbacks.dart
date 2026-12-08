@@ -11,6 +11,17 @@ import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/edit/cpdf_edit_area.dart';
 import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
 
+export 'package:compdfkit_flutter/widgets/cpdf_reader_events.dart'
+    show
+        CPDFAnnotationActionEvent,
+        CPDFWidgetActionEvent,
+        CPDFOnTypedInterceptAnnotationActionCallback,
+        CPDFOnTypedInterceptWidgetActionCallback,
+        CPDFInterceptionPolicy,
+        CPDFReaderInterceptEventDispatcher,
+        CPDFReaderEventNames,
+        CPDFReaderEventKeys;
+
 /// {@category viewer-ui}
 /// Called when the [CPDFReaderWidgetController] is ready.
 typedef CPDFReaderWidgetCreatedCallback = void Function(
@@ -235,6 +246,9 @@ typedef CPDFOnCustomContextMenuItemTappedCallback = void Function(
 ///   }
 /// );
 /// ```
+///
+/// For a typed payload with page and UUID, use
+/// [CPDFOnTypedInterceptAnnotationActionCallback] instead.
 typedef CPDFOnInterceptAnnotationActionCallback = void Function(
     CPDFAnnotation annotation);
 

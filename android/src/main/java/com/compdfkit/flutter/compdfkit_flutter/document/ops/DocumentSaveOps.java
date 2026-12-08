@@ -18,6 +18,8 @@ import com.compdfkit.flutter.compdfkit_flutter.document.CPDFDocumentContext;
 import com.compdfkit.flutter.compdfkit_flutter.document.resolver.CPDFDocumentSourceResolver;
 import com.compdfkit.tools.common.views.pdfview.CPDFViewCtrl;
 import io.flutter.plugin.common.MethodChannel;
+import java.io.File;
+import java.io.IOException;
 
 public final class DocumentSaveOps {
 
@@ -48,6 +50,29 @@ public final class DocumentSaveOps {
             result.success(save);
         } catch (CPDFDocumentException e) {
             result.success(false);
+        }
+    }
+
+    // Path-based saving leaves the SDK document open, unlike full FD saving.
+    // Keep the dirty marker because this copy does not persist to the source.
+    public static boolean saveCopy(@NonNull CPDFDocumentContext context,
+            @NonNull String savePath) throws CPDFDocumentException, IOException {
+        CPDFDocument document = context.requireDocument();
+        File destination = new File(savePath);
+        String source = document.getAbsolutePath();
+        if (!destination.isAbsolute()
+                || CPDFDocumentSourceResolver.isContentSource(savePath)
+                || (source != null && destination.getCanonicalFile().equals(
+                        new File(source).getCanonicalFile()))) {
+            return false;
+        }
+        boolean modified = document.hasChanges();
+        try {
+            return document.saveAs(savePath, false, true, false);
+        } finally {
+            if (modified) {
+                document.markChanged();
+            }
         }
     }
 

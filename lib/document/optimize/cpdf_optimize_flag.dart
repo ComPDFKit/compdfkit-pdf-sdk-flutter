@@ -154,12 +154,22 @@ enum CPDFOptimizeFlag {
 
   /// Expands a native bit mask into the matching set of flags.
   ///
-  /// Bits that no known flag claims are ignored, so a newer native SDK cannot
-  /// crash an older Dart layer.
+  /// Bits that no known flag claims are left out, so a newer native SDK cannot
+  /// crash an older Dart layer. Use [unknownBits] to keep them.
   static Set<CPDFOptimizeFlag> fromMask(int mask) {
     return CPDFOptimizeFlag.values
         .where((flag) => mask & flag.bit != 0)
         .toSet();
+  }
+
+  /// The bits of [mask] that no known flag claims.
+  ///
+  /// `CPDFOptimizeOptions.fromJson` keeps them, so options read from a newer
+  /// native SDK keep their extra steps when they are sent back.
+  ///
+  /// Since v3.3.0
+  static int unknownBits(int mask) {
+    return mask & ~CPDFOptimizeFlag.values.toSet().toMask();
   }
 }
 

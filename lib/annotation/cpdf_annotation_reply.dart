@@ -27,14 +27,11 @@ class CPDFReplyAnnotation extends CPDFAnnotation {
     super.content = '',
     required super.uuid,
     super.createDate,
-    this.modifyDate,
+    super.modifyDate,
     super.markState,
     super.reviewState,
     required super.rect,
   });
-
-  /// The last modified time of this reply, if provided by the native SDK.
-  final DateTime? modifyDate;
 
   factory CPDFReplyAnnotation.fromJson(Map<String, dynamic> json) {
     CPDFAnnotationType type = CPDFAnnotationType.unknown;

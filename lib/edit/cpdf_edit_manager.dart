@@ -8,6 +8,8 @@
  *
  */
 
+import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
+import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
 import 'package:compdfkit_flutter/history/cpdf_editor_history_manager.dart';
 import 'package:flutter/services.dart';
 
@@ -82,8 +84,8 @@ class CPDFEditManager {
   /// ```
   Future<bool> changeEditType(List<CPDFEditType> types) async {
     final typeValues = types.map((e) => e.value).toList();
-    final result = await _channel.invokeMethod<bool>(
-      'change_edit_type',
+    final result = await _channel.invokeSpec<bool>(
+      CPDFViewerMethods.changeEditType,
       typeValues,
     );
     return result ?? false;

@@ -375,8 +375,8 @@ void main() {
       );
 
       void onAnnotationsCreated(dynamic event) {}
-      controller.addEventListener(CPDFEvent.annotationsCreated,
-          onAnnotationsCreated);
+      controller.addEventListener(
+          CPDFEvent.annotationsCreated, onAnnotationsCreated);
 
       final removed = controller.removeEventListener(
           CPDFEvent.annotationsCreated, onAnnotationsCreated);

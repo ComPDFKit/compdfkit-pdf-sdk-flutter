@@ -85,24 +85,23 @@ class _CreateFormFieldsPageState
 
   @override
   CPDFConfiguration get configuration => CPDFConfiguration(
-        modeConfig: const CPDFModeConfig(
-          initialViewMode: CPDFViewMode.forms,
-          availableViewModes: [CPDFViewMode.viewer, CPDFViewMode.forms],
-        ),
-        toolbarConfig: CPDFToolbarConfig(formToolbarVisible: false),
-        formsConfig: const CPDFFormsConfig(
-          showCreateComboBoxOptionsDialog: false,
-          showCreateListBoxOptionsDialog: false,
-          showCreatePushButtonOptionsDialog: false,
-        ),
-        annotationsConfig: CPDFAnnotationsConfig(
-          annotationAuthor: PreferencesService.documentAuthor,
-        ),
-        readerViewConfig: CPDFReaderViewConfig(
-          linkHighlight: PreferencesService.highlightLink,
-          formFieldHighlight: PreferencesService.highlightForm,
-        )
-      );
+      modeConfig: const CPDFModeConfig(
+        initialViewMode: CPDFViewMode.forms,
+        availableViewModes: [CPDFViewMode.viewer, CPDFViewMode.forms],
+      ),
+      toolbarConfig: CPDFToolbarConfig(formToolbarVisible: false),
+      formsConfig: const CPDFFormsConfig(
+        showCreateComboBoxOptionsDialog: false,
+        showCreateListBoxOptionsDialog: false,
+        showCreatePushButtonOptionsDialog: false,
+      ),
+      annotationsConfig: CPDFAnnotationsConfig(
+        annotationAuthor: PreferencesService.documentAuthor,
+      ),
+      readerViewConfig: CPDFReaderViewConfig(
+        linkHighlight: PreferencesService.highlightLink,
+        formFieldHighlight: PreferencesService.highlightForm,
+      ));
 
   @override
   List<String> get menuActions => _menuActions;

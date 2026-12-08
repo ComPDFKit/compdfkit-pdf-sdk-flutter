@@ -10,6 +10,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.document.ops;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.RectF;
@@ -41,17 +42,19 @@ public final class DocumentRenderOps {
     public static void renderPageToImage(@NonNull CPDFDocumentContext context,
             @NonNull MethodCall call, @NonNull MethodChannel.Result result) {
         CPDFDocument document = context.requireDocument();
-        int pageIndex = call.argument("page_index");
+        int pageIndex = call.argument(Keys.PAGE_INDEX);
         if (pageIndex < 0 || pageIndex >= document.getPageCount()) {
             result.error("GET_PAGE_IMAGE_BYTES_FAIL", "Invalid page index: " + pageIndex, null);
             return;
         }
-        int width = call.argument("width");
-        int height = call.argument("height");
-        String colorHex = call.argument("background_color");
-        boolean drawAnnot = call.argument("draw_annot");
-        boolean drawForm = call.argument("draw_form");
-        String compression = call.argument("compression");
+        int width = call.argument(Keys.WIDTH);
+        int height = call.argument(Keys.HEIGHT);
+        String colorHex = call.argument(Keys.BACKGROUND_COLOR);
+        boolean drawAnnot = call.argument(Keys.DRAW_ANNOT);
+        boolean drawForm = call.argument(Keys.DRAW_FORM);
+        String compression = call.argument(Keys.COMPRESSION);
+        Integer jpegQualityArg = call.argument(Keys.JPEG_QUALITY);
+        int jpegQuality = jpegQualityArg == null ? 85 : Math.max(1, Math.min(100, jpegQualityArg));
 
         CPDFDocumentPageWrapper pageWrapper = new CPDFDocumentPageWrapper(document, pageIndex);
         pageWrapper.setBackgroundColor(Color.parseColor(colorHex));
@@ -73,7 +76,7 @@ public final class DocumentRenderOps {
                             case "jpeg":
                                 Log.i("ComPDFKit-Flutter", "renderPageToImage:jpeg");
                                 ByteArrayOutputStream jpegStream = new ByteArrayOutputStream();
-                                resource.compress(Bitmap.CompressFormat.JPEG, 85, jpegStream);
+                                resource.compress(Bitmap.CompressFormat.JPEG, jpegQuality, jpegStream);
                                 result.success(jpegStream.toByteArray());
                                 break;
                             case "png":
@@ -99,9 +102,9 @@ public final class DocumentRenderOps {
     public static void renderAnnotationAppearance(@NonNull CPDFDocumentContext context,
             @NonNull MethodCall call, @NonNull MethodChannel.Result result) {
         CPDFDocument document = context.requireDocument();
-        Integer pageIndex = call.argument("page_index");
-        String annotPtr = call.argument("uuid");
-        HashMap<String, Object> options = call.argument("options");
+        Integer pageIndex = call.argument(Keys.PAGE_INDEX);
+        String annotPtr = call.argument(Keys.UUID);
+        HashMap<String, Object> options = call.argument(Keys.OPTIONS);
         if (pageIndex == null || pageIndex < 0 || pageIndex >= document.getPageCount()) {
             result.error("RENDER_ANNOTATION_APPEARANCE_FAIL",
                     "Invalid page index: " + pageIndex, null);

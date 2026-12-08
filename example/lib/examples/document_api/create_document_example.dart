@@ -97,7 +97,8 @@ class _CreateDocumentExampleState extends State<CreateDocumentExample> {
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final savePath =
           '${tempDir.path}${Platform.pathSeparator}created_document_$timestamp.pdf';
-      final saveResult = await document.saveAs(savePath);
+      // Write a copy while retaining the in-memory document and its edits.
+      final saveResult = await document.saveCopy(savePath);
       _appendLog('Save result: $saveResult');
       _appendLog('Save path: $savePath');
 

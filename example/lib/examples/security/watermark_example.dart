@@ -94,10 +94,7 @@ class _WatermarkPageState extends ExampleBaseState<_WatermarkPage> {
           formFieldHighlight: PreferencesService.highlightForm,
         ),
         globalConfig: CPDFGlobalConfig(
-          watermark: CPDFWatermarkConfig(
-            saveAsNewFile: false
-          )
-        ),
+            watermark: CPDFWatermarkConfig(saveAsNewFile: false)),
       );
 
   @override
@@ -188,7 +185,8 @@ class _WatermarkPageState extends ExampleBaseState<_WatermarkPage> {
   Future<void> _getFirstWatermark(
     CPDFReaderWidgetController controller,
   ) async {
-    final watermark = await controller.document.getWatermark(0, exportImage: true);
+    final watermark =
+        await controller.document.getWatermark(0, exportImage: true);
     if (watermark == null) {
       _showMessage('No watermark found');
       return;
@@ -200,14 +198,16 @@ class _WatermarkPageState extends ExampleBaseState<_WatermarkPage> {
   Future<void> _getAllWatermarks(
     CPDFReaderWidgetController controller,
   ) async {
-    final watermarks = await controller.document.getWatermarks(exportImages: true);
+    final watermarks =
+        await controller.document.getWatermarks(exportImages: true);
     _showMessage('Watermarks: ${watermarks.length}');
   }
 
   Future<void> _updateFirstWatermark(
     CPDFReaderWidgetController controller,
   ) async {
-    final watermark = await controller.document.getWatermark(0, exportImage: true);
+    final watermark =
+        await controller.document.getWatermark(0, exportImage: true);
     if (watermark == null) {
       _showMessage('No watermark to update');
       return;

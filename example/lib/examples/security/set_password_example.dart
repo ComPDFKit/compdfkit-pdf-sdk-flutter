@@ -109,9 +109,7 @@ class _SetPasswordPageState extends ExampleBaseState<_SetPasswordPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          result
-              ? 'Password set successfully'
-              : 'Failed to set password',
+          result ? 'Password set successfully' : 'Failed to set password',
         ),
       ),
     );

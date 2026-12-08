@@ -110,6 +110,7 @@ public class CPDFConstants {
     public static final String IS_COVER_PAGE_MODE = "is_cover_page_mode";
 
     public static final String GET_PAGE_SIZE = "get_page_size";
+    public static final String GET_PAGE_COORDINATE_SPACE = "get_page_coordinate_space";
 
     public static final String GET_FILE_NAME = "get_file_name";
 
@@ -297,6 +298,35 @@ public class CPDFConstants {
     public static final String ADD_WIDGETS = "add_widgets";
     public static final String CREATE_NEW_TEXT_AREA = "create_new_text_area";
     public static final String CREATE_NEW_IMAGE_AREA = "create_new_image_area";
+  }
+
+  /**
+   * Reader event names emitted to Flutter. Must match
+   * lib/widgets/cpdf_reader_events.dart (CPDFReaderEventNames).
+   */
+  public static class ViewerEvent {
+    public static final String INTERCEPT_ANNOTATION_ACTION = "onInterceptAnnotationAction";
+    public static final String INTERCEPT_WIDGET_ACTION = "onInterceptWidgetAction";
+  }
+
+  /**
+   * Signature, certificate, timestamp and LTV error codes. Must match
+   * lib/signature/cpdf_signature_rules.dart (CPDFSignatureErrorCode).
+   */
+  public static class SignatureErrorCode {
+    public static final String INVALID_DOCUMENT = "invalid_document";
+    public static final String OWNER_PERMISSION_REQUIRED = "owner_permission_required";
+    public static final String CERTIFICATE_NOT_FOUND = "certificate_not_found";
+    public static final String INVALID_CERTIFICATE_PASSWORD = "invalid_certificate_password";
+    public static final String CERTIFICATE_NOT_TRUSTED = "certificate_not_trusted";
+    public static final String SIGNATURE_WIDGET_NOT_FOUND = "signature_widget_not_found";
+    public static final String SIGNATURE_VERIFICATION_FAILED = "signature_verification_failed";
+    public static final String SIGNATURE_TIMESTAMP_FAILED = "signature_timestamp_failed";
+    public static final String LTV_READINESS_FAILED = "ltv_readiness_failed";
+    public static final String LTV_OUTPUT_INVALID = "ltv_output_invalid";
+    public static final String INVALID_CERTIFICATE_REQUEST = "INVALID_CERTIFICATE_REQUEST";
+    public static final String UNSUPPORTED_CERTIFICATE_DIRECTORY_CONFIGURATION =
+        "UNSUPPORTED_CERTIFICATE_DIRECTORY_CONFIGURATION";
   }
 
 }

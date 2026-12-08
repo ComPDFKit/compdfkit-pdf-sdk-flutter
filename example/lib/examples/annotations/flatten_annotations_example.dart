@@ -153,7 +153,7 @@ class _FlattenAnnotationsPageState
           ),
           actions: [
             TextButton(
-              onPressed: () async{
+              onPressed: () async {
                 await controller.reloadPages2();
                 if (!context.mounted) {
                   return;

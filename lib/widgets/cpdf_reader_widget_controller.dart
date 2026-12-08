@@ -7,6 +7,8 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
+import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_annotation_registry.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_text_stamp.dart';
@@ -26,6 +28,7 @@ import 'package:flutter/services.dart';
 import '../configuration/cpdf_options.dart';
 import '../document/cpdf_document.dart';
 import '../util/extension/cpdf_color_extension.dart';
+import '../platform/cpdf_reader_platform.dart';
 import 'cpdf_reader_widget.dart';
 
 /// PDF Reader Widget Controller
@@ -58,30 +61,55 @@ class CPDFReaderWidgetController {
 
   final Completer<void> _readyCompleter = Completer<void>();
 
+  final StreamController<CPDFReaderEvent> _commonEvents =
+      StreamController<CPDFReaderEvent>.broadcast();
+
+  /// Lifecycle and page events exposed to the unified Native adapter.
+  Stream<CPDFReaderEvent> get commonEvents => _commonEvents.stream;
+
+  void _emitCommonEvent(CPDFReaderEvent event) {
+    if (!_commonEvents.isClosed) {
+      _commonEvents.add(event);
+    }
+  }
+
   Future<void> get ready => _readyCompleter.future;
 
   final Map<CPDFEvent, List<Function(dynamic eventData)>> _eventListeners = {};
 
-  CPDFReaderWidgetController(int id,
-      {CPDFPageChangedCallback? onPageChanged,
-      CPDFDocumentSaveCallback? saveCallback,
-      CPDFPageEditDialogBackPressCallback? onPageEditBackPress,
-      CPDFFillScreenChangedCallback? onFillScreenChanged,
-      CPDFIOSClickBackPressedCallback? onIOSClickBackPressed,
-      CPDFOnTapMainDocAreaCallback? onTapMainDocArea,
-      CPDFOnCustomToolbarItemTappedCallback? onCustomToolbarItemTapped,
-      CPDFOnSearchBackButtonTappedCallback? onSearchBackButtonTapped,
-      CPDFOnAddWatermarkDialogDismissedCallback? onAddWatermarkDialogDismissed,
-      CPDFOnAnnotationStyleDialogDismissedCallback?
-          onAnnotationStyleDialogDismissed,
-      CPDFOnFormStyleDialogDismissedCallback? onFormStyleDialogDismissed,
-      CPDFOnContentEditorStyleDialogDismissedCallback?
-          onContentEditorStyleDialogDismissed,
-      CPDFOnAnnotationCreationPreparedCallback? onAnnotationCreationPrepared,
-      CPDFOnCustomContextMenuItemTappedCallback? onCustomContextMenuItemTapped,
-      CPDFOnInterceptAnnotationActionCallback?
-          onInterceptAnnotationActionCallback,
-      CPDFOnInterceptWidgetActionCallback? onInterceptWidgetActionCallback}) {
+  CPDFReaderWidgetController(
+    int id, {
+    CPDFPageChangedCallback? onPageChanged,
+    CPDFDocumentSaveCallback? saveCallback,
+    CPDFPageEditDialogBackPressCallback? onPageEditBackPress,
+    CPDFFillScreenChangedCallback? onFillScreenChanged,
+    CPDFIOSClickBackPressedCallback? onIOSClickBackPressed,
+    CPDFOnTapMainDocAreaCallback? onTapMainDocArea,
+    CPDFOnCustomToolbarItemTappedCallback? onCustomToolbarItemTapped,
+    CPDFOnSearchBackButtonTappedCallback? onSearchBackButtonTapped,
+    CPDFOnAddWatermarkDialogDismissedCallback? onAddWatermarkDialogDismissed,
+    CPDFOnAnnotationStyleDialogDismissedCallback?
+        onAnnotationStyleDialogDismissed,
+    CPDFOnFormStyleDialogDismissedCallback? onFormStyleDialogDismissed,
+    CPDFOnContentEditorStyleDialogDismissedCallback?
+        onContentEditorStyleDialogDismissed,
+    CPDFOnAnnotationCreationPreparedCallback? onAnnotationCreationPrepared,
+    CPDFOnCustomContextMenuItemTappedCallback? onCustomContextMenuItemTapped,
+    CPDFOnInterceptAnnotationActionCallback?
+        onInterceptAnnotationActionCallback,
+    CPDFOnInterceptWidgetActionCallback? onInterceptWidgetActionCallback,
+    CPDFOnTypedInterceptAnnotationActionCallback?
+        onTypedInterceptAnnotationActionCallback,
+    CPDFOnTypedInterceptWidgetActionCallback?
+        onTypedInterceptWidgetActionCallback,
+  }) {
+    final interceptDispatcher = CPDFReaderInterceptEventDispatcher(
+      onInterceptAnnotationAction: onInterceptAnnotationActionCallback,
+      onTypedInterceptAnnotationAction:
+          onTypedInterceptAnnotationActionCallback,
+      onInterceptWidgetAction: onInterceptWidgetActionCallback,
+      onTypedInterceptWidgetAction: onTypedInterceptWidgetActionCallback,
+    );
     _channel = MethodChannel('com.compdfkit.flutter.ui.pdfviewer.$id');
     _annotationHistoryManager = CPDFAnnotationHistoryManager(_channel);
     _editManager = CPDFEditManager(_channel);
@@ -90,6 +118,9 @@ class CPDFReaderWidgetController {
         case 'onPageChanged':
           var pageIndex = call.arguments['pageIndex'];
           onPageChanged?.call(pageIndex);
+          if (pageIndex is int) {
+            _emitCommonEvent(CPDFReaderPageChangedEvent(pageIndex));
+          }
           break;
         case 'saveDocument':
           saveCallback?.call();
@@ -105,7 +136,10 @@ class CPDFReaderWidgetController {
           onIOSClickBackPressed?.call();
           break;
         case 'onDocumentIsReady':
-          _readyCompleter.complete();
+          if (!_readyCompleter.isCompleted) {
+            _readyCompleter.complete();
+            _emitCommonEvent(const CPDFReaderReadyEvent());
+          }
           break;
         case 'onAnnotationHistoryChanged':
           _annotationHistoryManager.handleMethodCall(call);
@@ -126,42 +160,49 @@ class CPDFReaderWidgetController {
           onAddWatermarkDialogDismissed?.call();
           break;
         case 'onAnnotationStyleDialogDismissed':
-          onAnnotationStyleDialogDismissed
-              ?.call(_parseAnnotationStyleDialogType(call.arguments));
+          onAnnotationStyleDialogDismissed?.call(
+            _parseAnnotationStyleDialogType(call.arguments),
+          );
           break;
         case 'onFormStyleDialogDismissed':
-          onFormStyleDialogDismissed
-              ?.call(_parseFormStyleDialogType(call.arguments));
+          onFormStyleDialogDismissed?.call(
+            _parseFormStyleDialogType(call.arguments),
+          );
           break;
         case 'onContentEditorStyleDialogDismissed':
-          onContentEditorStyleDialogDismissed
-              ?.call(_parseContentEditorStyleDialogType(call.arguments));
+          onContentEditorStyleDialogDismissed?.call(
+            _parseContentEditorStyleDialogType(call.arguments),
+          );
           break;
         case 'annotationsCreated':
           dynamic annotationData = call.arguments;
           final map = Map<String, dynamic>.from(annotationData);
           final annotation = CPDFAnnotationRegistry.fromJson(map);
-          _eventListeners[CPDFEvent.annotationsCreated]
-              ?.forEach((cb) => cb(annotation));
+          _eventListeners[CPDFEvent.annotationsCreated]?.forEach(
+            (cb) => cb(annotation),
+          );
           break;
         case 'pencilDrawingCompleted':
           dynamic pencilDrawingData = call.arguments;
           final map = Map<String, dynamic>.from(pencilDrawingData);
-          _eventListeners[CPDFEvent.pencilDrawingCompleted]
-              ?.forEach((cb) => cb(map));
+          _eventListeners[CPDFEvent.pencilDrawingCompleted]?.forEach(
+            (cb) => cb(map),
+          );
           break;
         case 'pencilDrawingDiscarded':
           dynamic pencilDrawingData = call.arguments;
           final map = Map<String, dynamic>.from(pencilDrawingData);
-          _eventListeners[CPDFEvent.pencilDrawingDiscarded]
-              ?.forEach((cb) => cb(map));
+          _eventListeners[CPDFEvent.pencilDrawingDiscarded]?.forEach(
+            (cb) => cb(map),
+          );
           break;
         case 'annotationsSelected':
           dynamic annotationData = call.arguments;
           final map = Map<String, dynamic>.from(annotationData);
           final annotation = CPDFAnnotationRegistry.fromJson(map);
-          _eventListeners[CPDFEvent.annotationsSelected]
-              ?.forEach((cb) => cb(annotation));
+          _eventListeners[CPDFEvent.annotationsSelected]?.forEach(
+            (cb) => cb(annotation),
+          );
           break;
         case 'annotationsDeselected':
           dynamic annotationData = call.arguments;
@@ -170,22 +211,25 @@ class CPDFReaderWidgetController {
             final map = Map<String, dynamic>.from(annotationData);
             data = CPDFAnnotationRegistry.fromJson(map);
           }
-          _eventListeners[CPDFEvent.annotationsDeselected]
-              ?.forEach((cb) => cb(data));
+          _eventListeners[CPDFEvent.annotationsDeselected]?.forEach(
+            (cb) => cb(data),
+          );
           break;
         case 'formFieldsCreated':
           dynamic widgetData = call.arguments;
           final map = Map<String, dynamic>.from(widgetData);
           final widget = CPDFWidgetRegistry.fromJson(map);
-          _eventListeners[CPDFEvent.formFieldsCreated]
-              ?.forEach((cb) => cb(widget));
+          _eventListeners[CPDFEvent.formFieldsCreated]?.forEach(
+            (cb) => cb(widget),
+          );
           break;
         case 'formFieldsSelected':
           dynamic widgetData = call.arguments;
           final map = Map<String, dynamic>.from(widgetData);
           final widget = CPDFWidgetRegistry.fromJson(map);
-          _eventListeners[CPDFEvent.formFieldsSelected]
-              ?.forEach((cb) => cb(widget));
+          _eventListeners[CPDFEvent.formFieldsSelected]?.forEach(
+            (cb) => cb(widget),
+          );
           break;
         case 'formFieldsDeselected':
           dynamic widgetData = call.arguments;
@@ -194,12 +238,14 @@ class CPDFReaderWidgetController {
             final map = Map<String, dynamic>.from(widgetData);
             data = CPDFWidgetRegistry.fromJson(map);
           }
-          _eventListeners[CPDFEvent.formFieldsDeselected]
-              ?.forEach((cb) => cb(data));
+          _eventListeners[CPDFEvent.formFieldsDeselected]?.forEach(
+            (cb) => cb(data),
+          );
           break;
         case 'editorSelectionDeselected':
-          _eventListeners[CPDFEvent.editorSelectionDeselected]
-              ?.forEach((cb) => cb(null));
+          _eventListeners[CPDFEvent.editorSelectionDeselected]?.forEach(
+            (cb) => cb(null),
+          );
           break;
         case 'editorSelectionSelected':
           dynamic type = call.arguments['type'];
@@ -213,13 +259,15 @@ class CPDFReaderWidgetController {
           } else if (type == 'path') {
             editArea = CPDFEditArea.fromJson(map);
           }
-          _eventListeners[CPDFEvent.editorSelectionSelected]
-              ?.forEach((cb) => cb(editArea));
+          _eventListeners[CPDFEvent.editorSelectionSelected]?.forEach(
+            (cb) => cb(editArea),
+          );
           break;
         case 'onAnnotationCreationPrepared':
           String typeName = call.arguments['type'];
-          CPDFAnnotationType type =
-              CPDFAnnotationType.values.firstWhere((e) => e.name == typeName);
+          CPDFAnnotationType type = CPDFAnnotationType.values.firstWhere(
+            (e) => e.name == typeName,
+          );
           if (call.arguments['annotation'] != null) {
             dynamic annotationData = call.arguments['annotation'];
             final map = Map<String, dynamic>.from(annotationData);
@@ -238,17 +286,20 @@ class CPDFReaderWidgetController {
               switch (element.key) {
                 case 'rect':
                   final rectF = CPDFRectF.fromJson(
-                      Map<String, dynamic>.from(element.value));
+                    Map<String, dynamic>.from(element.value),
+                  );
                   resultMap['rect'] = rectF;
                   break;
                 case 'annotation':
                   final annotation = CPDFAnnotationRegistry.fromJson(
-                      Map<String, dynamic>.from(element.value));
+                    Map<String, dynamic>.from(element.value),
+                  );
                   resultMap['annotation'] = annotation;
                   break;
                 case 'widget':
                   final widget = CPDFWidgetRegistry.fromJson(
-                      Map<String, dynamic>.from(element.value));
+                    Map<String, dynamic>.from(element.value),
+                  );
                   resultMap['widget'] = widget;
                   break;
                 case 'editArea':
@@ -257,8 +308,9 @@ class CPDFReaderWidgetController {
                     final editTextArea = CPDFEditTextArea.fromJson(editAreaMap);
                     resultMap['editArea'] = editTextArea;
                   } else if (editAreaMap['type'] == 'image') {
-                    final editImageArea =
-                        CPDFEditImageArea.fromJson(editAreaMap);
+                    final editImageArea = CPDFEditImageArea.fromJson(
+                      editAreaMap,
+                    );
                     resultMap['editArea'] = editImageArea;
                   } else {
                     final editArea = CPDFEditArea.fromJson(editAreaMap);
@@ -270,7 +322,7 @@ class CPDFReaderWidgetController {
                   double y = (element.value['y'] as num).toDouble();
                   resultMap['point'] = {
                     'x': double.parse(x.toStringAsFixed(2)),
-                    'y': double.parse(y.toStringAsFixed(2))
+                    'y': double.parse(y.toStringAsFixed(2)),
                   };
                   break;
                 default:
@@ -281,27 +333,16 @@ class CPDFReaderWidgetController {
               }
             } catch (e) {
               debugPrint(
-                  'ComPDFKit-Flutter: onCustomContextMenuItemTapped parse error: $e');
+                'ComPDFKit-Flutter: onCustomContextMenuItemTapped parse error: $e',
+              );
             }
           }
           final identifier = call.arguments["identifier"];
           onCustomContextMenuItemTapped?.call(identifier, resultMap);
           break;
-        case 'onInterceptAnnotationAction':
-          if (onInterceptAnnotationActionCallback != null) {
-            dynamic annotationData = call.arguments;
-            final map = Map<String, dynamic>.from(annotationData);
-            final annotation = CPDFAnnotationRegistry.fromJson(map);
-            onInterceptAnnotationActionCallback(annotation);
-          }
-          break;
-        case 'onInterceptWidgetAction':
-          if (onInterceptWidgetActionCallback != null) {
-            dynamic widgetData = call.arguments;
-            final map = Map<String, dynamic>.from(widgetData);
-            final widget = CPDFWidgetRegistry.fromJson(map);
-            onInterceptWidgetActionCallback(widget);
-          }
+        case CPDFReaderEventNames.interceptAnnotationAction:
+        case CPDFReaderEventNames.interceptWidgetAction:
+          interceptDispatcher.dispatch(call.method, call.arguments);
           break;
       }
     });
@@ -391,7 +432,7 @@ class CPDFReaderWidgetController {
   /// await _controller.setScale(1.5);
   /// ```
   Future<void> setScale(double scale) async {
-    await _channel.invokeMethod('set_scale', scale);
+    await _channel.invokeSpec(CPDFViewerMethods.setScale, scale);
   }
 
   /// Get the page scale
@@ -401,7 +442,7 @@ class CPDFReaderWidgetController {
   /// double scaleValue = await _controller.getScale();
   /// ```
   Future<double> getScale() async {
-    return await _channel.invokeMethod('get_scale');
+    return await _channel.invokeSpec(CPDFViewerMethods.getScale);
   }
 
   /// Whether allow to scale.
@@ -413,7 +454,7 @@ class CPDFReaderWidgetController {
   /// ```
   Future<void> setCanScale(bool canScale) async {
     assert(Platform.isAndroid, 'This method is only supported on Android');
-    await _channel.invokeMethod('set_can_scale', canScale);
+    await _channel.invokeSpec(CPDFViewerMethods.setCanScale, canScale);
   }
 
   /// Sets background color of reader.
@@ -424,13 +465,17 @@ class CPDFReaderWidgetController {
   /// await _controller.setReadBackgroundColor(theme: CPDFThemes.light);
   /// ```
   Future<void> setReadBackgroundColor(CPDFThemes theme) async {
-    await _channel.invokeMethod('set_read_background_color',
-        {'displayMode': theme.type.name, 'color': theme.color});
+    await _channel.invokeSpec(CPDFViewerMethods.setReadBackgroundColor, {
+      CPDFChannelKeys.displayMode: theme.type.name,
+      CPDFChannelKeys.color: theme.color,
+    });
   }
 
   Future<void> setWidgetBackgroundColor(Color color) async {
-    return await _channel.invokeMethod(
-        'set_widget_background_color', color.toHex());
+    return await _channel.invokeSpec(
+      CPDFViewerMethods.setWidgetBackgroundColor,
+      color.toHex(),
+    );
   }
 
   /// Get background color of reader.
@@ -440,7 +485,9 @@ class CPDFReaderWidgetController {
   /// Color color = await _controller.getReadBackgroundColor();
   /// ```
   Future<Color> getReadBackgroundColor() async {
-    String hexColor = await _channel.invokeMethod('get_read_background_color');
+    String hexColor = await _channel.invokeSpec(
+      CPDFViewerMethods.getReadBackgroundColor,
+    );
     return HexColor.fromHex(hexColor);
   }
 
@@ -452,8 +499,10 @@ class CPDFReaderWidgetController {
   /// await _controller.setFormFieldHighlight(true);
   /// ```
   Future<void> setFormFieldHighlight(bool isFormFieldHighlight) async {
-    await _channel.invokeMethod(
-        'set_form_field_highlight', isFormFieldHighlight);
+    await _channel.invokeSpec(
+      CPDFViewerMethods.setFormFieldHighlight,
+      isFormFieldHighlight,
+    );
   }
 
   /// Whether to display highlight Form Field.
@@ -463,7 +512,7 @@ class CPDFReaderWidgetController {
   /// bool isFormFieldHighlight = await _controller.isFormFieldHighlight();
   /// ```
   Future<bool> isFormFieldHighlight() async {
-    return await _channel.invokeMethod('is_form_field_highlight');
+    return await _channel.invokeSpec(CPDFViewerMethods.isFormFieldHighlight);
   }
 
   /// Sets whether to display highlight Link.
@@ -475,7 +524,10 @@ class CPDFReaderWidgetController {
   /// await _controller.setLinkHighlight(true);
   /// ```
   Future<void> setLinkHighlight(bool isLinkHighlight) async {
-    await _channel.invokeMethod('set_link_highlight', isLinkHighlight);
+    await _channel.invokeSpec(
+      CPDFViewerMethods.setLinkHighlight,
+      isLinkHighlight,
+    );
   }
 
   /// Whether to display highlight Link.
@@ -485,7 +537,7 @@ class CPDFReaderWidgetController {
   /// bool isLinkHighlight = await _controller.isLinkHighlight();
   /// ```
   Future<bool> isLinkHighlight() async {
-    return await _channel.invokeMethod('is_link_highlight');
+    return await _channel.invokeSpec(CPDFViewerMethods.isLinkHighlight);
   }
 
   /// Sets whether it is vertical scroll mode.
@@ -497,7 +549,10 @@ class CPDFReaderWidgetController {
   /// await _controller.setVerticalMode(true);
   /// ```
   Future<void> setVerticalMode(bool isVerticalMode) async {
-    await _channel.invokeMethod('set_vertical_mode', isVerticalMode);
+    await _channel.invokeSpec(
+      CPDFViewerMethods.setVerticalMode,
+      isVerticalMode,
+    );
   }
 
   /// Whether it is vertical scroll mode.
@@ -507,7 +562,7 @@ class CPDFReaderWidgetController {
   /// bool isVerticalMode = await _controller.isVerticalMode();
   /// ```
   Future<bool> isVerticalMode() async {
-    return await _channel.invokeMethod('is_vertical_mode');
+    return await _channel.invokeSpec(CPDFViewerMethods.isVerticalMode);
   }
 
   /// Set document page spacing
@@ -519,7 +574,7 @@ class CPDFReaderWidgetController {
   /// await _controller.setMargins(const CPDFEdgeInsets.symmetric(horizontal: 10, vertical: 10));
   /// ```
   Future<void> setMargins(CPDFEdgeInsets edgeInsets) async {
-    await _channel.invokeMethod('set_margin', edgeInsets.toJson());
+    await _channel.invokeSpec(CPDFViewerMethods.setMargin, edgeInsets.toJson());
   }
 
   /// Sets the spacing between pages. This method is supported only on Android.
@@ -535,7 +590,7 @@ class CPDFReaderWidgetController {
   /// await _controller.setPageSpacing(10);
   /// ```
   Future<void> setPageSpacing(int spacing) async {
-    await _channel.invokeMethod('set_page_spacing', spacing);
+    await _channel.invokeSpec(CPDFViewerMethods.setPageSpacing, spacing);
   }
 
   /// Sets whether it is continuous scroll mode.
@@ -547,7 +602,10 @@ class CPDFReaderWidgetController {
   /// await _controller.setContinueMode(true);
   /// ```
   Future<void> setContinueMode(bool isContinueMode) async {
-    await _channel.invokeMethod('set_continue_mode', isContinueMode);
+    await _channel.invokeSpec(
+      CPDFViewerMethods.setContinueMode,
+      isContinueMode,
+    );
   }
 
   /// Whether it is continuous scroll mode.
@@ -557,7 +615,7 @@ class CPDFReaderWidgetController {
   /// bool isContinueMode = await _controller.isContinueMode();
   /// ```
   Future<bool> isContinueMode() async {
-    return await _channel.invokeMethod('is_continue_mode');
+    return await _channel.invokeSpec(CPDFViewerMethods.isContinueMode);
   }
 
   /// Sets whether it is double page mode.
@@ -569,7 +627,10 @@ class CPDFReaderWidgetController {
   /// await _controller.setDoublePageMode(true);
   /// ```
   Future<void> setDoublePageMode(bool isDoublePageMode) async {
-    await _channel.invokeMethod('set_double_page_mode', isDoublePageMode);
+    await _channel.invokeSpec(
+      CPDFViewerMethods.setDoublePageMode,
+      isDoublePageMode,
+    );
   }
 
   /// Whether it is double page mode.
@@ -579,7 +640,7 @@ class CPDFReaderWidgetController {
   /// bool isDoublePageMode = await _controller.isDoublePageMode();
   /// ```
   Future<bool> isDoublePageMode() async {
-    return await _channel.invokeMethod('is_double_page_mode');
+    return await _channel.invokeSpec(CPDFViewerMethods.isDoublePageMode);
   }
 
   /// Sets whether it is cover page mode.
@@ -589,7 +650,10 @@ class CPDFReaderWidgetController {
   /// await _controller.setCoverPageMode(true);
   /// ```
   Future<void> setCoverPageMode(bool coverPageMode) async {
-    await _channel.invokeMethod('set_cover_page_mode', coverPageMode);
+    await _channel.invokeSpec(
+      CPDFViewerMethods.setCoverPageMode,
+      coverPageMode,
+    );
   }
 
   /// Whether it is cover page mode.
@@ -599,7 +663,7 @@ class CPDFReaderWidgetController {
   /// bool isCoverPageMode = await _controller.isCoverPageMode();
   /// ```
   Future<bool> isCoverPageMode() async {
-    return await _channel.invokeMethod('is_cover_page_mode');
+    return await _channel.invokeSpec(CPDFViewerMethods.isCoverPageMode);
   }
 
   /// Sets whether it is crop mode.
@@ -611,7 +675,7 @@ class CPDFReaderWidgetController {
   /// _controller.setCropMode(true);
   /// ```
   Future<void> setCropMode(bool isCropMode) async {
-    await _channel.invokeMethod('set_crop_mode', isCropMode);
+    await _channel.invokeSpec(CPDFViewerMethods.setCropMode, isCropMode);
   }
 
   /// Whether it is crop mode.
@@ -621,7 +685,7 @@ class CPDFReaderWidgetController {
   /// bool isCropMode = await _controller.isCropMode();
   /// ```
   Future<bool> isCropMode() async {
-    return await _channel.invokeMethod('is_crop_mode');
+    return await _channel.invokeSpec(CPDFViewerMethods.isCropMode);
   }
 
   /// Jump to the index page.
@@ -645,10 +709,10 @@ class CPDFReaderWidgetController {
     bool animated = true,
     List<CPDFRectF> rectList = const [],
   }) async {
-    await _channel.invokeMethod('set_display_page_index', {
-      'pageIndex': pageIndex,
-      'animated': animated,
-      'rectList': rectList.map((e) => e.toJson()).toList(),
+    await _channel.invokeSpec(CPDFViewerMethods.setDisplayPageIndex, {
+      CPDFChannelKeys.viewerPageIndex: pageIndex,
+      CPDFChannelKeys.animated: animated,
+      CPDFChannelKeys.rectList: rectList.map((e) => e.toJson()).toList(),
     });
   }
 
@@ -659,7 +723,7 @@ class CPDFReaderWidgetController {
   /// int currentPageIndex = await _controller.getCurrentPageIndex();
   /// ```
   Future<int> getCurrentPageIndex() async {
-    return await _channel.invokeMethod('get_current_page_index');
+    return await _channel.invokeSpec(CPDFViewerMethods.getCurrentPageIndex);
   }
 
   /// In the single page mode, set whether all pages keep the same width and the original page keeps the same width as readerView
@@ -672,7 +736,7 @@ class CPDFReaderWidgetController {
   /// ```
   Future<void> setPageSameWidth(bool isSame) async {
     assert(Platform.isAndroid, 'This method is only supported on Android');
-    await _channel.invokeMethod('set_page_same_width', isSame);
+    await _channel.invokeSpec(CPDFViewerMethods.setPageSameWidth, isSame);
   }
 
   /// Gets whether the specified [pageIndex] is displayed on the screen
@@ -683,7 +747,10 @@ class CPDFReaderWidgetController {
   /// ```
   Future<bool> isPageInScreen(int pageIndex) async {
     assert(Platform.isAndroid, 'This method is only supported on Android');
-    return await _channel.invokeMethod('is_page_in_screen', pageIndex);
+    return await _channel.invokeSpec(
+      CPDFViewerMethods.isPageInScreen,
+      pageIndex,
+    );
   }
 
   /// Sets whether to fix the position of the non-swipe direction when zooming in for reading.
@@ -697,7 +764,7 @@ class CPDFReaderWidgetController {
   ///
   Future<void> setFixedScroll(bool isFixedScroll) async {
     assert(Platform.isAndroid, 'This method is only supported on Android');
-    await _channel.invokeMethod('set_fixed_scroll', isFixedScroll);
+    await _channel.invokeSpec(CPDFViewerMethods.setFixedScroll, isFixedScroll);
   }
 
   /// Check the document for modifications
@@ -719,7 +786,7 @@ class CPDFReaderWidgetController {
   /// await setPreviewMode(CPDFViewMode.viewer);
   /// ```
   Future<void> setPreviewMode(CPDFViewMode viewMode) async {
-    await _channel.invokeMethod('set_preview_mode', viewMode.name);
+    await _channel.invokeSpec(CPDFViewerMethods.setPreviewMode, viewMode.name);
   }
 
   /// Get the currently displayed mode
@@ -729,7 +796,9 @@ class CPDFReaderWidgetController {
   /// CPDFViewMode mode = await controller.getPreviewMode();
   /// ```
   Future<CPDFViewMode> getPreviewMode() async {
-    String modeName = await _channel.invokeMethod('get_preview_mode');
+    String modeName = await _channel.invokeSpec(
+      CPDFViewerMethods.getPreviewMode,
+    );
     return CPDFViewMode.values.where((e) => e.name == modeName).first;
   }
 
@@ -740,7 +809,7 @@ class CPDFReaderWidgetController {
   /// await controller.showThumbnailView(false);
   /// ```
   Future<void> showThumbnailView(bool editMode) async {
-    await _channel.invokeMethod('show_thumbnail_view', editMode);
+    await _channel.invokeSpec(CPDFViewerMethods.showThumbnailView, editMode);
   }
 
   /// Displays the BOTA view, which includes the document outline, bookmarks, and annotation list.
@@ -750,7 +819,7 @@ class CPDFReaderWidgetController {
   /// await controller.showBotaView();
   /// ```
   Future<void> showBotaView() async {
-    await _channel.invokeMethod('show_bota_view');
+    await _channel.invokeSpec(CPDFViewerMethods.showBotaView);
   }
 
   /// Displays the **Add Watermark** view, allowing users to add
@@ -786,7 +855,10 @@ class CPDFReaderWidgetController {
   /// - A bundled image file name (`'ic_logo'`)
   /// - A file path
   Future<void> showAddWatermarkView({CPDFWatermarkConfig? config}) async {
-    await _channel.invokeMethod('show_add_watermark_view', config?.toJson());
+    await _channel.invokeSpec(
+      CPDFViewerMethods.showAddWatermarkView,
+      config?.toJson(),
+    );
   }
 
   /// Displays the document security settings view, allowing users to configure document security options.
@@ -796,7 +868,7 @@ class CPDFReaderWidgetController {
   /// await controller.showSecurityView();
   /// ```
   Future<void> showSecurityView() async {
-    await _channel.invokeMethod('show_security_view');
+    await _channel.invokeSpec(CPDFViewerMethods.showSecurityView);
   }
 
   /// Displays the display settings view, where users can configure options such as scroll direction, scroll mode, and themes.
@@ -806,7 +878,7 @@ class CPDFReaderWidgetController {
   /// await controller.showDisplaySettingView();
   /// ```
   Future<void> showDisplaySettingView() async {
-    await _channel.invokeMethod('show_display_settings_view');
+    await _channel.invokeSpec(CPDFViewerMethods.showDisplaySettingsView);
   }
 
   /// Displays the document information view.
@@ -816,7 +888,7 @@ class CPDFReaderWidgetController {
   /// await controller.showDocumentInfoView();
   /// ```
   Future<void> showDocumentInfoView() async {
-    await _channel.invokeMethod('show_document_info_view');
+    await _channel.invokeSpec(CPDFViewerMethods.showDocumentInfoView);
   }
 
   /// Enters snip mode, allowing users to capture screenshots.
@@ -826,7 +898,7 @@ class CPDFReaderWidgetController {
   /// await controller.enterSnipMode();
   /// ```
   Future<void> enterSnipMode() async {
-    await _channel.invokeMethod('enter_snip_mode');
+    await _channel.invokeSpec(CPDFViewerMethods.enterSnipMode);
   }
 
   /// Exits snip mode, stopping the screenshot capture.
@@ -836,16 +908,19 @@ class CPDFReaderWidgetController {
   /// await controller.exitSnipMode();
   /// ```
   Future<void> exitSnipMode() async {
-    await _channel.invokeMethod('exit_snip_mode');
+    await _channel.invokeSpec(CPDFViewerMethods.exitSnipMode);
   }
 
   Future<void> reloadPages() async {
-    await _channel.invokeMethod('reload_pages');
+    await _channel.invokeSpec(CPDFViewerMethods.reloadPages);
   }
 
   Future<void> reloadPages2() async {
-    await _channel
-        .invokeMethod(Platform.isAndroid ? 'reload_pages_2' : 'reload_pages');
+    await _channel.invokeSpec(
+      Platform.isAndroid
+          ? CPDFViewerMethods.reloadPages2
+          : CPDFViewerMethods.reloadPages,
+    );
   }
 
   /// Used to add a specified annotation type when touching the page in annotation mode
@@ -859,9 +934,10 @@ class CPDFReaderWidgetController {
     var viewMode = await getPreviewMode();
     if (viewMode != CPDFViewMode.annotations) {
       throw Exception(
-          'setAnnotationMode is only available in CPDFViewMode.annotations mode, current mode is $viewMode');
+        'setAnnotationMode is only available in CPDFViewMode.annotations mode, current mode is $viewMode',
+      );
     }
-    await _channel.invokeMethod('set_annotation_mode', type.name);
+    await _channel.invokeSpec(CPDFViewerMethods.setAnnotationMode, type.name);
   }
 
   /// Get the type of annotation added to the current touch page
@@ -871,7 +947,9 @@ class CPDFReaderWidgetController {
   /// CPDFAnnotationType type = await controller.getAnnotationMode();
   /// ```
   Future<CPDFAnnotationType> getAnnotationMode() async {
-    String typeName = await _channel.invokeMethod('get_annotation_mode');
+    String typeName = await _channel.invokeSpec(
+      CPDFViewerMethods.getAnnotationMode,
+    );
     return CPDFAnnotationType.values.firstWhere((e) => e.name == typeName);
   }
 
@@ -886,9 +964,10 @@ class CPDFReaderWidgetController {
     var viewMode = await getPreviewMode();
     if (viewMode != CPDFViewMode.forms) {
       throw Exception(
-          'setFormCreationMode is only available in CPDFViewMode.forms mode, current mode is $viewMode');
+        'setFormCreationMode is only available in CPDFViewMode.forms mode, current mode is $viewMode',
+      );
     }
-    await _channel.invokeMethod('set_form_creation_mode', type.name);
+    await _channel.invokeSpec(CPDFViewerMethods.setFormCreationMode, type.name);
   }
 
   /// Exit form creation mode, equivalent to setting the form creation type to [CPDFFormType.unknown]
@@ -908,7 +987,9 @@ class CPDFReaderWidgetController {
   /// CPDFFormType type = await controller.getFormCreationMode();
   /// ```
   Future<CPDFFormType> getFormCreationMode() async {
-    String typeName = await _channel.invokeMethod('get_form_creation_mode');
+    String typeName = await _channel.invokeSpec(
+      CPDFViewerMethods.getFormCreationMode,
+    );
     return CPDFFormType.values.firstWhere((e) => e.name == typeName);
   }
 
@@ -920,7 +1001,7 @@ class CPDFReaderWidgetController {
   /// await controller.verifyDigitalSignatureStatus();
   /// ```
   Future<void> verifyDigitalSignatureStatus() async {
-    await _channel.invokeMethod('verify_digital_signature_status');
+    await _channel.invokeSpec(CPDFViewerMethods.verifyDigitalSignatureStatus);
   }
 
   /// Hide the digital signature status view.
@@ -930,7 +1011,7 @@ class CPDFReaderWidgetController {
   /// await controller.hideDigitalSignStatusView();
   /// ```
   Future<void> hideDigitalSignStatusView() async {
-    await _channel.invokeMethod('hide_digital_sign_status_view');
+    await _channel.invokeSpec(CPDFViewerMethods.hideDigitalSignStatusView);
   }
 
   /// Clear the rectangular area set when jumping to the page number through controller.setDisplayPageIndex
@@ -939,7 +1020,7 @@ class CPDFReaderWidgetController {
   /// await controller.clearDisplayRect();
   /// ```
   Future<void> clearDisplayRect() async {
-    return await _channel.invokeMethod('clear_display_rect');
+    return await _channel.invokeSpec(CPDFViewerMethods.clearDisplayRect);
   }
 
   /// Dismiss the context menu if it is currently displayed.
@@ -948,7 +1029,7 @@ class CPDFReaderWidgetController {
   /// await controller.dismissContextMenu();
   /// ```
   Future<void> dismissContextMenu() async {
-    return await _channel.invokeMethod('dismiss_context_menu');
+    return await _channel.invokeSpec(CPDFViewerMethods.dismissContextMenu);
   }
 
   /// Show the text search view.
@@ -957,7 +1038,7 @@ class CPDFReaderWidgetController {
   /// await controller.showTextSearchView();
   /// ```
   Future<void> showTextSearchView() async {
-    return await _channel.invokeMethod('show_text_search_view');
+    return await _channel.invokeSpec(CPDFViewerMethods.showTextSearchView);
   }
 
   /// Hide the text search view if it is currently displayed.
@@ -966,7 +1047,7 @@ class CPDFReaderWidgetController {
   /// await controller.hideTextSearchView();
   /// ```
   Future<void> hideTextSearchView() async {
-    return await _channel.invokeMethod('hide_text_search_view');
+    return await _channel.invokeSpec(CPDFViewerMethods.hideTextSearchView);
   }
 
   /// Save the currently drawing ink annotation
@@ -975,7 +1056,7 @@ class CPDFReaderWidgetController {
   /// await controller.saveCurrentInk();
   /// ```
   Future<void> saveCurrentInk() async {
-    return await _channel.invokeMethod('save_current_ink');
+    return await _channel.invokeSpec(CPDFViewerMethods.saveCurrentInk);
   }
 
   /// Save the currently drawing pencil annotation
@@ -989,7 +1070,7 @@ class CPDFReaderWidgetController {
     if (defaultTargetPlatform != TargetPlatform.iOS) {
       throw Exception('saveCurrentPencil is only available on iOS platform');
     }
-    return await _channel.invokeMethod('save_current_pencil');
+    return await _channel.invokeSpec(CPDFViewerMethods.saveCurrentPencil);
   }
 
   /// Displays the default properties panel for the specified annotation type.
@@ -1009,7 +1090,8 @@ class CPDFReaderWidgetController {
   /// await controller.showDefaultAnnotationPropertiesView(CPDFAnnotationType.highlight);
   /// ```
   Future<void> showDefaultAnnotationPropertiesView(
-      CPDFAnnotationType type) async {
+    CPDFAnnotationType type,
+  ) async {
     const notSupportType = [
       CPDFAnnotationType.ink_eraser,
       CPDFAnnotationType.unknown,
@@ -1021,10 +1103,13 @@ class CPDFReaderWidgetController {
     ];
     if (notSupportType.contains(type)) {
       throw Exception(
-          'This type:$type of annotation is not supported, please select another type.');
+        'This type:$type of annotation is not supported, please select another type.',
+      );
     }
-    return await _channel.invokeMethod(
-        'show_default_annotation_properties_view', type.name);
+    return await _channel.invokeSpec(
+      CPDFViewerMethods.showDefaultAnnotationPropertiesView,
+      type.name,
+    );
   }
 
   /// Displays the properties panel for the specified annotation.
@@ -1054,10 +1139,13 @@ class CPDFReaderWidgetController {
     ];
     if (notSupportType.contains(annotation.type)) {
       throw Exception(
-          'This type:${annotation.type} of annotation is not supported, please select another type.');
+        'This type:${annotation.type} of annotation is not supported, please select another type.',
+      );
     }
-    return await _channel.invokeMethod(
-        'show_annotation_properties_view', annotation.toJson());
+    return await _channel.invokeSpec(
+      CPDFViewerMethods.showAnnotationPropertiesView,
+      annotation.toJson(),
+    );
   }
 
   /// Displays the properties panel for the specified form field widget.
@@ -1079,10 +1167,14 @@ class CPDFReaderWidgetController {
     if (widget.type == CPDFFormType.signaturesFields ||
         widget.type == CPDFFormType.unknown) {
       throw Exception(
-          'This type:${widget.type} of form field is not supported, please select another type.');
+        'This type:${widget.type} of form field is not supported, please select another type.',
+      );
     }
-    return await _channel.invokeMethod(
-        'show_widget_properties_view', widget.toJson());
+    return await _channel.invokeSpec(
+      CPDFViewerMethods.showWidgetPropertiesView,
+      // isRequired is read-only: it is reported by native, never written back.
+      widget.toWritableJson(),
+    );
   }
 
   /// Displays the properties panel for the specified edit area.
@@ -1102,10 +1194,13 @@ class CPDFReaderWidgetController {
   Future<void> showEditAreaPropertiesView(CPDFEditArea editArea) async {
     if (editArea.type == CPDFEditAreaType.path) {
       throw Exception(
-          'This type:${editArea.type} of edit area is not supported, please select another type.');
+        'This type:${editArea.type} of edit area is not supported, please select another type.',
+      );
     }
-    return await _channel.invokeMethod(
-        'show_edit_area_properties_view', editArea.toJson());
+    return await _channel.invokeSpec(
+      CPDFViewerMethods.showEditAreaPropertiesView,
+      editArea.toJson(),
+    );
   }
 
   /// Notify native side about event subscription changes.
@@ -1113,10 +1208,11 @@ class CPDFReaderWidgetController {
   /// event data when there are active listeners.
   Future<void> _updateEventSubscription(CPDFEvent event, bool subscribe) async {
     debugPrint(
-        'ComPDFKit-Flutter: _updateEventSubscription event: $event, subscribe: $subscribe');
-    await _channel.invokeMethod('update_event_subscription', {
-      'event': event.name,
-      'subscribe': subscribe,
+      'ComPDFKit-Flutter: _updateEventSubscription event: $event, subscribe: $subscribe',
+    );
+    await _channel.invokeSpec(CPDFViewerMethods.updateEventSubscription, {
+      CPDFChannelKeys.event: event.name,
+      CPDFChannelKeys.subscribe: subscribe,
     });
   }
 
@@ -1196,7 +1292,8 @@ class CPDFReaderWidgetController {
   void removeAllEventListeners([CPDFEvent? event]) {
     if (event != null) {
       debugPrint(
-          'ComPDFKit-Flutter: removeAllEventListeners for event: $event');
+        'ComPDFKit-Flutter: removeAllEventListeners for event: $event',
+      );
       if (_eventListeners.containsKey(event) &&
           _eventListeners[event]!.isNotEmpty) {
         _eventListeners.remove(event);
@@ -1221,7 +1318,10 @@ class CPDFReaderWidgetController {
   /// await controller.setAnnotationsVisible(false); // hide annotations
   /// ```
   Future<void> setAnnotationsVisible(bool visible) async {
-    return await _channel.invokeMethod('annotations_visible', visible);
+    return await _channel.invokeSpec(
+      CPDFViewerMethods.annotationsVisible,
+      visible,
+    );
   }
 
   /// check if annotations layer is visible
@@ -1230,7 +1330,7 @@ class CPDFReaderWidgetController {
   /// bool isVisible = await controller.isAnnotationsVisible();
   /// ```
   Future<bool> isAnnotationsVisible() async {
-    return await _channel.invokeMethod('is_annotations_visible');
+    return await _channel.invokeSpec(CPDFViewerMethods.isAnnotationsVisible);
   }
 
   /// Pre-configure the next signature annotation to be inserted when the user taps the page.
@@ -1246,7 +1346,10 @@ class CPDFReaderWidgetController {
   /// // now, when the user taps the page, the signature will be inserted using the specified image
   /// ```
   Future<void> prepareNextSignature(String signaturePath) async {
-    return await _channel.invokeMethod('prepare_next_signature', signaturePath);
+    return await _channel.invokeSpec(
+      CPDFViewerMethods.prepareNextSignature,
+      signaturePath,
+    );
   }
 
   /// Pre-configure the next stamp annotation to be inserted when the user taps the page.
@@ -1281,26 +1384,30 @@ class CPDFReaderWidgetController {
     CPDFStandardStamp? standardStamp,
     CPDFTextStamp? textStamp,
   }) async {
-    final count =
-        [imagePath, standardStamp, textStamp].where((e) => e != null).length;
+    final count = [
+      imagePath,
+      standardStamp,
+      textStamp,
+    ].where((e) => e != null).length;
     if (count != 1) {
       throw ArgumentError(
-          'Exactly one argument must be provided: imagePath, standardStamp, or textStamp');
+        'Exactly one argument must be provided: imagePath, standardStamp, or textStamp',
+      );
     }
     final Map<String, dynamic> payload = {};
     if (imagePath != null) {
       payload
-        ..['type'] = 'image'
-        ..['imagePath'] = imagePath;
+        ..[CPDFChannelKeys.type] = 'image'
+        ..[CPDFChannelKeys.stampImagePath] = imagePath;
     } else if (standardStamp != null) {
       payload
-        ..['type'] = 'standard'
-        ..['standardStamp'] = standardStamp.name;
+        ..[CPDFChannelKeys.type] = 'standard'
+        ..[CPDFChannelKeys.standardStamp] = standardStamp.name;
     } else {
-      payload['type'] = 'text';
+      payload[CPDFChannelKeys.type] = 'text';
       payload.addAll(textStamp!.toJson());
     }
-    await _channel.invokeMethod('prepare_next_stamp', payload);
+    await _channel.invokeSpec(CPDFViewerMethods.prepareNextStamp, payload);
   }
 
   /// Pre-configure the next image annotation to be inserted when the user taps the page.
@@ -1315,7 +1422,10 @@ class CPDFReaderWidgetController {
   /// // now, when the user taps the page, the image will be inserted using the specified image
   /// ```
   Future<void> prepareNextImage(String imagePath) async {
-    return await _channel.invokeMethod('prepare_next_image', imagePath);
+    return await _channel.invokeSpec(
+      CPDFViewerMethods.prepareNextImage,
+      imagePath,
+    );
   }
 
   /// Retrieves the default annotation style for the CPDFReaderWidget.
@@ -1326,7 +1436,9 @@ class CPDFReaderWidgetController {
   /// CPDFAnnotAttribute defaultStyle = await controller.fetchDefaultAnnotationStyle();
   /// ```
   Future<CPDFAnnotAttribute> fetchDefaultAnnotationStyle() async {
-    final attrMap = await _channel.invokeMethod('get_default_annotation_attr');
+    final attrMap = await _channel.invokeSpec(
+      CPDFViewerMethods.getDefaultAnnotationAttr,
+    );
     return CPDFAnnotAttribute.fromJson(Map<String, dynamic>.from(attrMap));
   }
 
@@ -1352,9 +1464,13 @@ class CPDFReaderWidgetController {
   /// await controller.updateDefaultAnnotationStyle(inkAttr);
   /// ```
   Future<void> updateDefaultAnnotationStyle(
-      CPDFAnnotAttrBase annotationStyle) async {
-    return await _channel.invokeMethod('set_default_annotation_attr',
-        {'type': annotationStyle.type, 'attr': annotationStyle.toJson()});
+    CPDFAnnotAttrBase annotationStyle,
+  ) async {
+    return await _channel
+        .invokeSpec(CPDFViewerMethods.setDefaultAnnotationAttr, {
+      CPDFChannelKeys.type: annotationStyle.type,
+      CPDFChannelKeys.attr: annotationStyle.toJson(),
+    });
   }
 
   /// Retrieves the default widget (form field) style applied inside the reader widget.
@@ -1366,7 +1482,9 @@ class CPDFReaderWidgetController {
   /// CPDFFormAttribute defaultWidgetStyle = await controller.fetchDefaultWidgetStyle();
   /// ```
   Future<CPDFFormAttribute> fetchDefaultWidgetStyle() async {
-    final attrMap = await _channel.invokeMethod('get_default_widget_attr');
+    final attrMap = await _channel.invokeSpec(
+      CPDFViewerMethods.getDefaultWidgetAttr,
+    );
     return CPDFFormAttribute.fromJson(Map<String, dynamic>.from(attrMap));
   }
 
@@ -1398,13 +1516,19 @@ class CPDFReaderWidgetController {
   /// await controller.updateDefaultWidgetStyle(textFieldAttr);
   /// ```
   Future<void> updateDefaultWidgetStyle(CPDFAnnotAttrBase widgetStyle) async {
-    return await _channel.invokeMethod('set_default_widget_attr',
-        {'type': widgetStyle.type, 'attr': widgetStyle.toJson()});
+    return await _channel.invokeSpec(CPDFViewerMethods.setDefaultWidgetAttr, {
+      CPDFChannelKeys.type: widgetStyle.type,
+      CPDFChannelKeys.attr: widgetStyle.toJson(),
+    });
   }
 
   void dispose() {
     debugPrint('ComPDFKit-Flutter: dispose CPDFReaderWidgetController');
     _eventListeners.clear();
     _channel.setMethodCallHandler(null);
+    if (!_commonEvents.isClosed) {
+      _emitCommonEvent(const CPDFReaderClosedEvent());
+      unawaited(_commonEvents.close());
+    }
   }
 }

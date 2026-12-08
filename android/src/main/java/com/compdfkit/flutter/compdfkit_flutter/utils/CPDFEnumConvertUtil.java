@@ -22,6 +22,7 @@ import com.compdfkit.core.annotation.CPDFStampAnnotation.TextStampShape;
 import com.compdfkit.core.annotation.CPDFTextAlignment;
 import com.compdfkit.core.annotation.form.CPDFWidget.CheckStyle;
 import com.compdfkit.core.annotation.form.CPDFWidget.WidgetType;
+import com.compdfkit.flutter.compdfkit_flutter.utils.annotation.forms.CPDFFormTypes;
 import com.compdfkit.core.document.action.CPDFAction;
 import com.compdfkit.core.document.action.CPDFAction.ActionType;
 import com.compdfkit.core.edit.CPDFEditTextArea.PDFEditAlignType;
@@ -463,24 +464,7 @@ public class CPDFEnumConvertUtil {
     }
 
     public static WidgetType stringToWidgetType(String typeStr) {
-        switch (typeStr) {
-            case "textField":
-                return WidgetType.Widget_TextField;
-            case "checkBox":
-                return WidgetType.Widget_CheckBox;
-            case "radioButton":
-                return WidgetType.Widget_RadioButton;
-            case "comboBox":
-                return WidgetType.Widget_ComboBox;
-            case "listBox":
-                return WidgetType.Widget_ListBox;
-            case "signaturesFields":
-                return WidgetType.Widget_SignatureFields;
-            case "pushButton":
-                return WidgetType.Widget_PushButton;
-            default:
-                return WidgetType.Widget_Unknown;
-        }
+        return CPDFFormTypes.fromName(typeStr);
     }
 
     public static CAnnotationType strongToAnnotationType(String key) {

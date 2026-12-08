@@ -10,6 +10,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.viewer.ops;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.ANNOTATION_CAN_REDO;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.ANNOTATION_CAN_UNDO;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.ANNOTATION_REDO;
@@ -96,8 +97,8 @@ public final class ViewerAnnotationOps {
                 return true;
             case SET_DEFAULT_ANNOTATION_ATTR:
             case SET_DEFAULT_WIDGET_ATTR:
-                String annotType = call.argument("type");
-                Map<String, Object> attrMap = call.argument("attr");
+                String annotType = call.argument(Keys.TYPE);
+                Map<String, Object> attrMap = call.argument(Keys.ATTR);
                 if (annotType.equals("editorText")) {
                     result.error("SET_DEFAULT_ANNOTATION_ATTR_ERROR",
                             "editorText is not supported", null);

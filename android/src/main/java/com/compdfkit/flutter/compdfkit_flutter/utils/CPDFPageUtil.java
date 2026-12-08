@@ -58,7 +58,6 @@ import com.compdfkit.ui.edit.CPDFEditTextSelections;
 import com.compdfkit.ui.proxy.CPDFBaseAnnotImpl;
 import com.compdfkit.ui.reader.CPDFPageView;
 import com.compdfkit.ui.reader.CPDFReaderView;
-import com.compdfkit.tools.common.utils.date.CDateUtil;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -561,10 +560,10 @@ public class CPDFPageUtil {
             map.put("rect", rectMap);
         }
         if (reply.getCreationDate() != null) {
-            map.put("createDate", CDateUtil.transformToTimestamp(reply.getCreationDate()));
+            map.put("createDate", CPDFDateUtil.toTimestamp(reply.getCreationDate()));
         }
         if (reply.getRecentlyModifyDate() != null) {
-            map.put("modifyDate", CDateUtil.transformToTimestamp(reply.getRecentlyModifyDate()));
+            map.put("modifyDate", CPDFDateUtil.toTimestamp(reply.getRecentlyModifyDate()));
         }
         map.put("markState", getAnnotationMarkState(reply));
         map.put("reviewState", getAnnotationReviewState(reply));
@@ -636,7 +635,8 @@ public class CPDFPageUtil {
         if (date == null) {
             return 0L;
         }
-        return CDateUtil.transformToTimestamp(date);
+        Long timestamp = CPDFDateUtil.toTimestamp(date);
+        return timestamp != null ? timestamp : 0L;
     }
 
     private String rectKey(@Nullable RectF rect) {

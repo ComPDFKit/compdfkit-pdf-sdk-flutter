@@ -8,24 +8,22 @@
  *
  */
 
-
 import 'package:compdfkit_flutter/document/action/cpdf_action.dart';
 
-
 class CPDFNamedAction extends CPDFAction {
-  
   final CPDFNamedActionType namedAction;
 
   CPDFNamedAction({required this.namedAction})
       : super(actionType: CPDFActionType.named);
 
   factory CPDFNamedAction.fromJson(Map<String, dynamic> json) {
-    return CPDFNamedAction(namedAction: json["namedAction"] != null
-        ? CPDFNamedActionType.values.firstWhere(
-            (e) => e.name == json["namedAction"],
-            orElse: () => CPDFNamedActionType.none,
-          )
-        : CPDFNamedActionType.none);
+    return CPDFNamedAction(
+        namedAction: json["namedAction"] != null
+            ? CPDFNamedActionType.values.firstWhere(
+                (e) => e.name == json["namedAction"],
+                orElse: () => CPDFNamedActionType.none,
+              )
+            : CPDFNamedActionType.none);
   }
 
   @override

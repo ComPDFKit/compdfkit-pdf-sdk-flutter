@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xfdf xmlns="http://ns.adobe.com/xfdf/" xml:space="preserve">
+    <annots>
+        <text page="0" color="#FF0000" date="D:20261014064247+08&apos;00&apos;" flags="print" name="D1Z6SA72HVH1V8NZA9C4M466AC62N1T6" rect="100,718,124,742" creationdate="D:20261014064247+08&apos;00&apos;" opacity="1.000000">
+            <contents>M2 marked and reviewed note</contents>
+        </text>
+        <text page="0" date="D:20261014064247+08&apos;00" flags="hidden,print,nozoom,norotate" name="4W09R891R0YQC15PY2UHS28B0X36PF65" rect="100,718,124,742" title="" creationdate="D:20261014064247+08&apos;00" state="Accepted" statemodel="Review" inreplyto="D1Z6SA72HVH1V8NZA9C4M466AC62N1T6"/>
+        <text page="0" date="D:20261014064247+08&apos;00&apos;" flags="print,nozoom,norotate" name="compdfkit-flutter-reply:c99968ec-79ce-4dc1-bab4-50c043b2ea26" rect="100,718,124,742" title="Reviewer" creationdate="D:20261014064247+08&apos;00&apos;" inreplyto="D1Z6SA72HVH1V8NZA9C4M466AC62N1T6">
+            <contents>Plain mark comment</contents>
+        </text>
+        <text page="0" date="D:20261014064247+08&apos;00" flags="hidden,print,nozoom,norotate" name="91101II173OJ6J9TUP24J428H8205728" rect="100,718,124,742" creationdate="D:20261014064247+08&apos;00" state="Unmarked" statemodel="Marked" inreplyto="D1Z6SA72HVH1V8NZA9C4M466AC62N1T6"/>
+    </annots>
+    <f href=""/>
+    <ids/>
+</xfdf>

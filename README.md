@@ -1,8 +1,8 @@
 # ComPDF SDK for Flutter
 
-As part of the KDAN ecosystem, [ComPDF SDK for Flutter](https://www.compdf.com/flutter?utm_source=github&utm_medium=compdfkit-pdf-sdk-flutter&utm_campaign=compdfkit_pdf_sdk_flutter_repo&ref_platform_id=github_compdfkit) helps developers integrate PDF viewing, annotation, editing, form, and signing capabilities into cross-platform mobile apps.
+As part of the KDAN ecosystem, [ComPDF SDK for Flutter](https://www.compdf.com/flutter?utm_source=github&utm_medium=compdfkit-pdf-sdk-flutter&utm_campaign=compdfkit_pdf_sdk_flutter_repo&ref_platform_id=github_compdfkit) helps developers integrate PDF viewing, annotation, editing, form, and signing capabilities into cross-platform mobile and web apps.
 
-It provides a production-ready Flutter wrapper around native ComPDF SDK capabilities for both Android and iOS projects.
+It provides a production-ready Flutter wrapper around native ComPDF SDK capabilities for Android and iOS, along with ComPDF WebViewer integration for Flutter Web.
 
 > If you find ComPDF SDK useful, please consider giving us a ⭐ **Star** on GitHub — it helps us grow and improve! Got questions or ideas? Join the conversation in our [Discussions](https://github.com/ComPDFKit/compdfkit-pdf-sdk-flutter/discussions).
 
@@ -29,6 +29,7 @@ It provides a production-ready Flutter wrapper around native ComPDF SDK capabili
 - [Apply the License Key](#apply-the-license-key)
 - [Run Project](#run-project)
 - [Example App](#example-app)
+- [Web Setup](#web-setup)
 - [Free Trial & License](#free-trial-and-license)
 - [Support](#support)
 - [Changelog](#changelog)
@@ -142,22 +143,27 @@ ComPDF offers two types of license keys: a free 30-day trial license and a comme
 * **Trial License** – You can request a [30-day free trial](https://www.compdf.com/pricing?utm_source=github&utm_medium=compdfkit-pdf-sdk-flutter&utm_campaign=compdfkit_pdf_sdk_flutter_repo&ref_platform_id=github_compdfkit) online.
 * **Commercial License** – For advanced features, custom requirements, or quote inquiries, feel free to [contact our sales](https://www.compdf.com/contact-sales?utm_source=github&utm_medium=compdfkit-pdf-sdk-flutter&utm_campaign=compdfkit_pdf_sdk_flutter_repo&ref_platform_id=github_compdfkit).
 
-For the Flutter PDF SDK, the commercial license must be bound to your application’s ApplicationId and iOS BundleId.
+For the Flutter PDF SDK, the commercial mobile license must be bound to your application’s Android `ApplicationId` and iOS `BundleId`. The Web integration requires a separate Web License.
 
 ### System Requirements
+
+**Flutter & Dart**
+
+* Flutter `3.24.0` or higher.
+* Dart SDK `>=3.4.0 <4.0.0`.
 
 **Android**
 
 Please install the following required packages:
 
-* The [latest stable version of Flutter](https://docs.flutter.dev/get-started/install)
+* The [latest stable version of Flutter](https://docs.flutter.dev/get-started/install) (`3.24.0+`)
 * The [latest stable version of Android Studio](https://developer.android.com/studio)
 * The [Android NDK](https://developer.android.com/studio/projects/install-ndk)
 * An [Android Virtual Device](https://developer.android.com/studio/run/managing-avds.html)
 
 Operating Environment Requirements:
 
-* A minSdkVersion of `23` or higher.
+* A `minSdkVersion` of `23` or higher.
 * A `compileSdkVersion` of `34` or higher.
 * A `targetSdkVersion` of `34` or higher.
 * Android ABI(s): x86, x86_64, armeabi-v7a, arm64-v8a.
@@ -166,14 +172,21 @@ Operating Environment Requirements:
 
 Please install the following required packages:
 
-* The [latest stable version of Flutter](https://docs.flutter.dev/get-started/install)
+* The [latest stable version of Flutter](https://docs.flutter.dev/get-started/install) (`3.24.0+`)
 * The [latest stable version of Xcode](https://apps.apple.com/us/app/xcode/id497799835?mt=12)
-* The [latest stable version of CocoaPods](https://github.com/CocoaPods/CocoaPods/releases). Follow the [CocoaPods installation guide](https://guides.cocoapods.org/using/getting-started.html#installation) to install it.
+* Swift Package Manager (SwiftPM) enabled in Flutter (enabled by default in Flutter 3.44+; run `flutter config --enable-swift-package-manager` on Flutter 3.24–3.43). CocoaPods support has been removed in `3.3.0`.
 
 Operating Environment Requirements:
 
-* The iOS 15.0 or higher.
-* The Xcode 12.0 or newer for Objective-C or Swift.
+* iOS `15.0` or higher.
+* Xcode `15.0` or newer with Swift `5.9+` support.
+
+**Web**
+
+* Flutter `3.24.0` or higher with Web support enabled.
+* [ComPDF WebViewer 3.0.0](https://download.compdf.com/download/compdfkit-demo-web-v3.0.0.zip) runtime (downloaded separately; not bundled in the Flutter package).
+* A separate Web License valid for your host.
+* A modern browser with WebAssembly support (when deploying, configure your server to serve `.wasm` files with the `application/wasm` MIME type).
 
 ## How to Build the Flutter PDF Editor
 
@@ -268,7 +281,7 @@ Alternatively you can update the `AndroidManifest.xml` file to use `FlutterFragm
  dependencies:
    flutter:
      sdk: flutter
-+  compdfkit_flutter: ^3.2.1
++  compdfkit_flutter: ^3.3.0
 ```
 
 8. Add the PDF documents you want to display in the project
@@ -315,42 +328,22 @@ cd example
  dependencies:
    flutter:
      sdk: flutter
-+  compdfkit_flutter: ^3.2.1
++  compdfkit_flutter: ^3.3.0
 ```
 
-4. Open your project's Podfile in a text editor:
+4. Ensure Swift Package Manager is enabled in Flutter (enabled by default in Flutter 3.44+; for Flutter 3.24–3.43, run):
 
 ```bash
-open ios/Podfile
+flutter config --enable-swift-package-manager
 ```
 
-**Note:** If SSL network requests fail to download the `ComPDFKit` library when you run `pod install`, you can see the processing method in [Troubleshooting](#Troubleshooting)).
+> **Note:** Starting with `3.3.0`, iOS native SDK integration uses **Swift Package Manager (SwiftPM)** and CocoaPods support has been removed. The `ComPDFKit` (`3.3.0`) binary framework is resolved automatically via SwiftPM. If you are upgrading an existing project from `3.2.x`, remove any manual `pod 'ComPDFKit'` and `pod 'ComPDFKit_Tools'` entries from `ios/Podfile` to avoid duplicate-link build errors.
 
-6. Update the platform to iOS 12 and add the ComPDF Podspec:
+5. Ensure the iOS deployment target in Xcode (`ios/Runner.xcodeproj`) is set to **iOS 15.0** or higher.
 
-```diff
-- platform :ios, '9.0'
-+ platform :ios, '15.0' 
- ...
- target 'Runner' do
-   use_frameworks!
-   use_modular_headers!`
+6. Add the PDF documents you want to display in the project
 
-   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
-+  pod 'ComPDFKit', :git => 'https://github.com/ComPDFKit/compdfkit-pdf-sdk-ios-swift.git', :tag => '3.2.1'
-+  pod 'ComPDFKit_Tools', :git => 'https://github.com/ComPDFKit/compdfkit-pdf-sdk-ios-swift.git', :tag => '3.2.1'
- end
-```
-
-7. Go to the `example/ios` folder and run the `pod install` command:
-
-```bash
-pod install
-```
-
-8. Add the PDF documents you want to display in the project
-
-* create a `pdf` directory
+* create a `pdfs` directory
 
   ```bash
   mkdir pdfs
@@ -358,7 +351,7 @@ pod install
 
 * Copy your example document into the newly created `pdfs` directory and name it `PDF_Document.pdf`
 
-9. Specify the `assets` directory in `pubspec.yaml`
+7. Specify the `assets` directory in `pubspec.yaml`
 
 ```diff
  flutter:
@@ -366,7 +359,7 @@ pod install
 +    - pdfs/
 ```
 
-10. To protect user privacy, before accessing the sensitive privacy data, you need to find the "***Info\***" configuration in your iOS 10.0 or higher iOS project and configure the relevant privacy terms as shown in the following picture.
+8. To protect user privacy, before accessing the sensitive privacy data, you need to find the "***Info\***" configuration in your iOS project and configure the relevant privacy terms as shown in the following picture.
 
 ![1-8](./screenshots/1-8.png)
 
@@ -390,7 +383,7 @@ pod install
     </dict>
 ```
 
-11. From the terminal app, run the following command to get all the packages:
+9. From the terminal app, run the following command to get all the packages:
 
 ```bash
 flutter pub get
@@ -610,6 +603,53 @@ Scaffold(
   ));
 ```
 
+## Web Setup
+
+Starting with `compdfkit_flutter` 3.3.0, Flutter Web apps can open PDFs with ComPDF WebViewer 3.0.0. The Web integration requires a separate Web License. The Flutter package does not include the WebViewer runtime.
+
+### 1. Install the WebViewer runtime
+
+[Download ComPDF WebViewer 3.0.0](https://download.compdf.com/download/compdfkit-demo-web-v3.0.0.zip) and extract the archive. Copy `Lib/@compdfkit/webviewer.global.js` and the entire `Lib/webviewer/` directory into `web/compdfkit-webviewer/` in your Flutter project. Place a sample PDF in `web/documents/` for the next step.
+
+```text
+web/
+├── compdfkit-webviewer/
+│   ├── webviewer.global.js
+│   └── webviewer/
+└── documents/
+    └── sample.pdf
+```
+
+The plugin loads the runtime from `compdfkit-webviewer/` on the same origin as your app. No changes to `web/index.html` are required. When deploying, configure your server to serve `.wasm` files with the `application/wasm` MIME type.
+
+### 2. Add the dependency and open a PDF
+
+Add `compdfkit_flutter: ^3.3.0` to your `pubspec.yaml`, then import `compdfkit_web.dart` in your Web app’s entry point and use `CPDFReaderWidget` to open the sample PDF:
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:compdfkit_flutter/compdfkit_web.dart';
+
+void main() {
+  runApp(MaterialApp(
+    home: Scaffold(
+      body: CPDFReaderWidget(
+        license: const String.fromEnvironment('COMPDFKIT_WEB_LICENSE'),
+        document: const CPDFWebDocumentSource.url('documents/sample.pdf'),
+        onCreated: (controller) {},
+      ),
+    ),
+  ));
+}
+```
+
+Replace `YOUR_WEB_LICENSE` with a Web License valid for your development host, then run:
+
+```bash
+flutter run -d chrome --dart-define=COMPDFKIT_WEB_LICENSE=YOUR_WEB_LICENSE
+```
+
+To serve the WebViewer runtime from a custom same-origin path, set `CPDFWebViewerConfiguration.assetBaseUrl`. For additional integration details and API references, see the [official documentation](https://www.compdf.com/guides/pdf-sdk/flutter/overview?utm_source=github&utm_medium=compdfkit-pdf-sdk-flutter&utm_campaign=compdfkit_pdf_sdk_flutter_repo&ref_platform_id=github_compdfkit) or the [example/](example/) project.
 
 ## Free Trial and License
 

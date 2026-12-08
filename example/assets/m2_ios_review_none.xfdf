@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xfdf xmlns="http://ns.adobe.com/xfdf/" xml:space="preserve">
+    <annots>
+        <text page="0" color="#FF0000" date="D:20261014061716+08&apos;00" flags="print" name="P95ELUNPVJTUZJXFAY1Y4PBLL0WYD0WW" rect="99,717,125,743" opacity="1.000000">
+            <contents>M2 reviewed note</contents>
+        </text>
+        <text page="0" date="D:20261014061716+08&apos;00" flags="print,nozoom,norotate" name="Y5J8R4PL56M1P220YM05OMAV8U36N4LR" rect="99,717,125,743" title="Reviewer" creationdate="D:20261014061716+08&apos;00" inreplyto="P95ELUNPVJTUZJXFAY1Y4PBLL0WYD0WW">
+            <contents>Plain comment retained</contents>
+        </text>
+        <text page="0" date="D:20261014061716+08&apos;00" flags="hidden,print,nozoom,norotate" name="R23JY65345ZP20839S5N06X7EJ8040NH" rect="99,717,125,743" creationdate="D:20261014061716+08&apos;00" state="None" statemodel="Review" inreplyto="P95ELUNPVJTUZJXFAY1Y4PBLL0WYD0WW"/>
+    </annots>
+    <f href=""/>
+    <ids/>
+</xfdf>

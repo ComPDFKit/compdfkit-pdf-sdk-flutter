@@ -10,6 +10,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.viewer.ops;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.PREPARE_NEXT_IMAGE;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.PREPARE_NEXT_LINK;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.PREPARE_NEXT_SIGNATURE;
@@ -67,8 +68,8 @@ public final class ViewerPropertyOps {
                 return true;
             case SHOW_ANNOTATION_PROPERTIES_VIEW:
             case SHOW_WIDGET_PROPERTIES_VIEW:
-                int pageIndex = call.argument("page");
-                String uuid = call.argument("uuid");
+                int pageIndex = call.argument(Keys.PAGE);
+                String uuid = call.argument(Keys.UUID);
                 CPDFPageUtil pageUtil = documentPlugin.getPageUtil();
                 pageUtil.setDocument(readerView.getPDFDocument());
                 CPDFAnnotation annotation = pageUtil.getAnnotation(pageIndex, uuid);
@@ -87,9 +88,9 @@ public final class ViewerPropertyOps {
                 result.success(null);
                 return true;
             case SHOW_EDIT_AREA_PROPERTIES_VIEW:
-                int editPageIndex = call.argument("page");
-                String editUuid = call.argument("uuid");
-                String areaType = call.argument("type");
+                int editPageIndex = call.argument(Keys.PAGE);
+                String editUuid = call.argument(Keys.UUID);
+                String areaType = call.argument(Keys.TYPE);
                 CPDFDocument document = readerView.getPDFDocument();
                 CPDFEditArea editArea = CPDFEditAreaUtil.getEditArea(document, editPageIndex,
                         editUuid, areaType);
@@ -117,21 +118,21 @@ public final class ViewerPropertyOps {
                 result.success(null);
                 return true;
             case PREPARE_NEXT_STAMP:
-                String stampType = call.argument("type");
+                String stampType = call.argument(Keys.TYPE);
                 CStyleManager stampStyleManager = new CStyleManager(pdfView);
                 CAnnotStyle stampStyle = stampStyleManager.getStyle(CStyleType.ANNOT_STAMP);
                 if ("image".equals(stampType)) {
-                    String stampImagePath = call.argument("imagePath");
+                    String stampImagePath = call.argument(Keys.STAMP_IMAGE_PATH);
                     stampStyle.setImagePath(stampImagePath);
                 } else if ("standard".equals(stampType)) {
-                    String standardType = call.argument("standardStamp");
+                    String standardType = call.argument(Keys.STANDARD_STAMP);
                     StandardStamp standardStamp = StandardStamp.str2Enum(standardType);
                     stampStyle.setStandardStamp(standardStamp);
                 } else if ("text".equals(stampType)) {
-                    String content = call.argument("content");
-                    String date = call.argument("date");
-                    String shape = call.argument("shape");
-                    String color = call.argument("color");
+                    String content = call.argument(Keys.CONTENT);
+                    String date = call.argument(Keys.DATE);
+                    String shape = call.argument(Keys.SHAPE);
+                    String color = call.argument(Keys.COLOR);
 
                     TextStampShape textStampShape = CPDFEnumConvertUtil.stringToStampShape(shape);
                     TextStampColor textStampColor = CPDFEnumConvertUtil.stringToStampColor(color);
@@ -144,8 +145,8 @@ public final class ViewerPropertyOps {
                 return true;
             case PREPARE_NEXT_LINK:
                 HashMap<String, Object> linkAnnotationMap = (HashMap<String, Object>) call.arguments;
-                int linkPageIndex = call.argument("page");
-                String annotPtr = call.argument("uuid");
+                int linkPageIndex = call.argument(Keys.PAGE);
+                String annotPtr = call.argument(Keys.UUID);
 
                 CPDFAnnotation linkAnnotation = documentPlugin.getPageUtil().getAnnotation(linkPageIndex,
                         annotPtr);
@@ -164,8 +165,8 @@ public final class ViewerPropertyOps {
                 result.success(null);
                 return true;
             case UPDATE_EVENT_SUBSCRIPTION:
-                String eventName = call.argument("event");
-                Boolean subscribe = call.argument("subscribe");
+                String eventName = call.argument(Keys.EVENT);
+                Boolean subscribe = call.argument(Keys.SUBSCRIBE);
                 if (eventName != null && subscribe != null) {
                     if (subscribe) {
                         viewContext.getSubscribedEvents().add(eventName);

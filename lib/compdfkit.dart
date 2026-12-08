@@ -7,12 +7,15 @@
 
 import 'dart:io';
 
+import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
+import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_configuration.dart';
 import 'package:compdfkit_flutter/document/cpdf_font_name.dart';
 import 'package:compdfkit_flutter/signature/cpdf_certificate.dart';
 export 'package:compdfkit_flutter/signature/cpdf_certificate.dart';
 export 'package:compdfkit_flutter/signature/cpdf_digital_signature.dart';
 export 'package:compdfkit_flutter/signature/cpdf_signature_ltv.dart';
+export 'package:compdfkit_flutter/signature/cpdf_signature_rules.dart';
 export 'package:compdfkit_flutter/annotation/cpdf_annotation_state.dart';
 export 'package:compdfkit_flutter/thumbnail/cpdf_page_thumbnail.dart';
 export 'package:compdfkit_flutter/document/cpdf_pdf_standard.dart';
@@ -26,6 +29,8 @@ export 'package:compdfkit_flutter/document/optimize/cpdf_optimize_options.dart';
 export 'package:compdfkit_flutter/document/optimize/cpdf_optimize_result.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+
+export 'platform/cpdf_reader_platform.dart';
 
 /// ComPDFKit plugin to load PDF and image documents on both platform iOS and Android.
 ///
@@ -46,7 +51,8 @@ class ComPDFKit {
   /// ```
 
   static Future<bool> init(String key) async {
-    return await _methodChannel.invokeMethod('init_sdk', {'key': key});
+    return await _methodChannel
+        .invokeSpec(CPDFSdkMethods.initSdk, {CPDFChannelKeys.key: key});
   }
 
   /// Please enter your ComPDFKit license to initialize the ComPDFKit SDK.<br/>
@@ -64,9 +70,9 @@ class ComPDFKit {
   static Future<bool> initialize(
       {required String androidOnlineLicense,
       required String iosOnlineLicense}) async {
-    return await _methodChannel.invokeMethod('init_sdk_keys', {
-      'androidOnlineLicense': androidOnlineLicense,
-      'iosOnlineLicense': iosOnlineLicense
+    return await _methodChannel.invokeSpec(CPDFSdkMethods.initSdkKeys, {
+      CPDFChannelKeys.androidOnlineLicense: androidOnlineLicense,
+      CPDFChannelKeys.iosOnlineLicense: iosOnlineLicense
     });
   }
 
@@ -93,19 +99,21 @@ class ComPDFKit {
   /// ComPDFKit.initWithPath(licenseFile.path);
   /// ```
   static Future<bool> initWithPath(String licenseFilePath) async {
-    return await _methodChannel.invokeMethod(
-        'init_sdk_with_path', licenseFilePath);
+    return await _methodChannel.invokeSpec(
+        CPDFSdkMethods.initSdkWithPath, licenseFilePath);
   }
 
   /// Get the version code of the ComPDFKit SDK.
   static Future<String> getVersionCode() async {
-    String versionCode = await _methodChannel.invokeMethod('sdk_version_code');
+    String versionCode =
+        await _methodChannel.invokeSpec(CPDFSdkMethods.sdkVersionCode);
     return versionCode;
   }
 
   /// Get the version information of ComPDFKit SDK.
   static Future<String> getSDKBuildTag() async {
-    String buildTag = await _methodChannel.invokeMethod('sdk_build_tag');
+    String buildTag =
+        await _methodChannel.invokeSpec(CPDFSdkMethods.sdkBuildTag);
     return buildTag;
   }
 
@@ -121,10 +129,11 @@ class ComPDFKit {
   /// ```
   static void openDocument(String document,
       {String? password, CPDFConfiguration? configuration}) async {
-    await _methodChannel.invokeMethod('open_document', <String, dynamic>{
-      'document': document,
-      'password': password,
-      'configuration': configuration?.toJson()
+    await _methodChannel
+        .invokeSpec(CPDFSdkMethods.openDocument, <String, dynamic>{
+      CPDFChannelKeys.document: document,
+      CPDFChannelKeys.password: password,
+      CPDFChannelKeys.configuration: configuration?.toJson()
     });
   }
 
@@ -132,7 +141,7 @@ class ComPDFKit {
   /// Supports Android and iOS only for now.
   static Future<Directory> getTemporaryDirectory() async {
     final String? path =
-        await _methodChannel.invokeMethod('get_temporary_directory');
+        await _methodChannel.invokeSpec(CPDFSdkMethods.getTemporaryDirectory);
     if (path == null) {
       throw Exception('Unable to get temporary directory');
     }
@@ -145,11 +154,12 @@ class ComPDFKit {
   /// ComPDFKit.removeSignFileList()
   /// ```
   static Future<bool> removeSignFileList() async {
-    return await _methodChannel.invokeMethod('remove_sign_file_list');
+    return await _methodChannel.invokeSpec(CPDFSdkMethods.removeSignFileList);
   }
 
   static Future<String?> pickFile() async {
-    final String? filePath = await _methodChannel.invokeMethod('pick_file');
+    final String? filePath =
+        await _methodChannel.invokeSpec(CPDFSdkMethods.pickFile);
     return filePath;
   }
 
@@ -168,10 +178,11 @@ class ComPDFKit {
   /// - [mimeType] (optional) is the MIME type of the file, defaulting to `application/pdf`.
   static Future<String?> createUri(String fileName,
       {String? childDirectoryName, String mimeType = 'application/pdf'}) async {
-    final String? uri = await _methodChannel.invokeMethod('create_uri', {
-      'file_name': fileName,
-      'child_directory_name': childDirectoryName,
-      'mime_type': mimeType
+    final String? uri =
+        await _methodChannel.invokeSpec(CPDFSdkMethods.createUri, {
+      CPDFChannelKeys.fileName: fileName,
+      CPDFChannelKeys.childDirectoryName: childDirectoryName,
+      CPDFChannelKeys.mimeType: mimeType
     });
     return uri;
   }
@@ -193,8 +204,11 @@ class ComPDFKit {
   static Future<bool> setImportFontDir(String dirPath,
       {bool addSysFont = true}) async {
     try {
-      return await _methodChannel.invokeMethod('set_import_font_directory',
-          {'dir_path': dirPath, 'add_sys_font': addSysFont});
+      return await _methodChannel.invokeSpec(
+          CPDFSdkMethods.setImportFontDirectory, {
+        CPDFChannelKeys.dirPath: dirPath,
+        CPDFChannelKeys.addSysFont: addSysFont
+      });
     } catch (e) {
       debugPrint("setImportFontDir error: $e");
       return false;
@@ -223,8 +237,11 @@ class ComPDFKit {
   static Future<bool> updateImportFontDir(String dirPath,
       {bool addSysFont = true}) async {
     try {
-      return await _methodChannel.invokeMethod('update_import_font_directory',
-          {'dir_path': dirPath, 'add_sys_font': addSysFont});
+      return await _methodChannel.invokeSpec(
+          CPDFSdkMethods.updateImportFontDirectory, {
+        CPDFChannelKeys.dirPath: dirPath,
+        CPDFChannelKeys.addSysFont: addSysFont
+      });
     } catch (e) {
       debugPrint("updateImportFontDir error: $e");
       return false;
@@ -232,11 +249,12 @@ class ComPDFKit {
   }
 
   static Future<bool> createDocumentInstance(String id) async {
-    return await _methodChannel.invokeMethod('create_document_plugin', id);
+    return await _methodChannel.invokeSpec(
+        CPDFSdkMethods.createDocumentPlugin, id);
   }
 
   static Future<bool> createDocument(String id) async {
-    return await _methodChannel.invokeMethod('create_document', id);
+    return await _methodChannel.invokeSpec(CPDFSdkMethods.createDocument, id);
   }
 
   /// Generates a PKCS#12 certificate at [request.outputPath].
@@ -259,8 +277,8 @@ class ComPDFKit {
   /// ```
   static Future<bool> generatePkcs12Certificate(
       CPDFCertificateRequest request) async {
-    return await _methodChannel.invokeMethod(
-      'generate_pkcs12_certificate',
+    return await _methodChannel.invokeSpec(
+      CPDFSdkMethods.generatePkcs12Certificate,
       request.toJson(),
     );
   }
@@ -282,9 +300,12 @@ class ComPDFKit {
   /// ```
   static Future<bool> checkPkcs12CertificatePassword(
       String path, String password) async {
-    return await _methodChannel.invokeMethod(
-      'check_pkcs12_certificate_password',
-      <String, String>{'path': path, 'password': password},
+    return await _methodChannel.invokeSpec(
+      CPDFSdkMethods.checkPkcs12CertificatePassword,
+      <String, String>{
+        CPDFChannelKeys.path: path,
+        CPDFChannelKeys.password: password
+      },
     );
   }
 
@@ -307,9 +328,12 @@ class ComPDFKit {
   /// ```
   static Future<CPDFCertificateInfo?> loadPkcs12Certificate(
       String path, String password) async {
-    final result = await _methodChannel.invokeMethod(
-      'load_pkcs12_certificate',
-      <String, String>{'path': path, 'password': password},
+    final result = await _methodChannel.invokeSpec(
+      CPDFSdkMethods.loadPkcs12Certificate,
+      <String, String>{
+        CPDFChannelKeys.path: path,
+        CPDFChannelKeys.password: password
+      },
     );
     if (result is! Map) return null;
     return CPDFCertificateInfo.fromJson(Map<String, dynamic>.from(result));
@@ -332,11 +356,11 @@ class ComPDFKit {
     required String trustedDirectory,
     required String exportDirectory,
   }) async {
-    return await _methodChannel.invokeMethod(
-      'configure_trusted_certificate_directories',
+    return await _methodChannel.invokeSpec(
+      CPDFSdkMethods.configureTrustedCertificateDirectories,
       <String, String>{
-        'trusted_directory': trustedDirectory,
-        'export_directory': exportDirectory,
+        CPDFChannelKeys.trustedDirectory: trustedDirectory,
+        CPDFChannelKeys.exportDirectory: exportDirectory,
       },
     );
   }
@@ -362,9 +386,12 @@ class ComPDFKit {
   /// ```
   static Future<bool> addTrustedCertificate(
       String path, String password) async {
-    return await _methodChannel.invokeMethod(
-      'add_trusted_certificate',
-      <String, String>{'path': path, 'password': password},
+    return await _methodChannel.invokeSpec(
+      CPDFSdkMethods.addTrustedCertificate,
+      <String, String>{
+        CPDFChannelKeys.path: path,
+        CPDFChannelKeys.password: password
+      },
     );
   }
 
@@ -378,7 +405,8 @@ class ComPDFKit {
   /// ```
   static Future<List<CPDFFontName>> getFonts() async {
     try {
-      final dynamic fontsJson = await _methodChannel.invokeMethod('get_fonts');
+      final dynamic fontsJson =
+          await _methodChannel.invokeSpec(CPDFSdkMethods.getFonts);
       if (fontsJson is List) {
         return fontsJson
             .whereType<Map>()

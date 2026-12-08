@@ -14,6 +14,8 @@ import 'dart:io';
 import 'package:compdfkit_flutter/compdfkit.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/document/cpdf_document.dart';
+import 'package:compdfkit_flutter/document/cpdf_document_session.dart';
+import 'package:compdfkit_flutter/platform/cpdf_native_document_session.dart';
 import 'package:compdfkit_flutter/util/cpdf_file_util.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,6 +94,27 @@ void main() {
       await document.close();
     }
   }
+
+  testWidgets('native optimization replaces shared sessions', (tester) async {
+    final document = await openDocument(sourcePath);
+    CPDFDocumentSession session() => CPDFDocumentSession(
+          CPDFNativeDocumentSessionBackend(document,
+              platform: Platform.isIOS
+                  ? CPDFReaderPlatform.ios
+                  : CPDFReaderPlatform.android,
+              isCurrent: () => true),
+        );
+    final old = session();
+    final optimizing = document.optimizeToFile('$outputDirectory/session.pdf');
+    expect(old.isCurrent, isFalse);
+    expect((await optimizing).ok, isTrue);
+    await expectLater(
+      old.hasChanges(),
+      throwsA(isA<CPDFReaderException>()
+          .having((error) => error.code, 'code', 'stale_document')),
+    );
+    expect(await session().hasChanges(), isFalse);
+  });
 
   testWidgets('getOptimizeOptions reports the shared defaults', (tester) async {
     final document = await openDocument(sourcePath);
@@ -223,6 +246,13 @@ void main() {
       document.optimizeToFile(sourcePath),
       throwsOptimizeError('INVALID_OUTPUT_PATH'),
     );
+    // An alias of the source path must be recognised as the source too.
+    final source = File(sourcePath);
+    await expectLater(
+      document.optimizeToFile(
+          '${source.parent.path}/./${source.uri.pathSegments.last}'),
+      throwsOptimizeError('INVALID_OUTPUT_PATH'),
+    );
     await expectLater(
       document.optimizeToFile('   '),
       throwsOptimizeError('INVALID_OUTPUT_PATH'),
@@ -272,6 +302,40 @@ void main() {
     expect(File(outputPath).existsSync(), isFalse);
     // The document is still usable after a cancelled run.
     expect(await document.getPageCount(), greaterThan(0));
+  });
+
+  testWidgets('a cancelled run keeps a file already at the target',
+      skip: !Platform.isAndroid, // iOS replaces the target before the run.
+      timeout: const Timeout(Duration(minutes: 3)), (tester) async {
+    final document = await openDocument(sourcePath);
+    final outputPath = '$outputDirectory/existing_target.pdf';
+    final existing = File(outputPath)..writeAsBytesSync(<int>[1, 2, 3, 4]);
+    var cancelRequested = false;
+
+    final result = await document.optimizeToFile(
+      outputPath,
+      onProgress: (pageIndex) {
+        if (!cancelRequested) {
+          cancelRequested = true;
+          unawaited(document.cancelOptimize());
+        }
+      },
+    );
+
+    expect(result.cancelled, isTrue);
+    expect(existing.readAsBytesSync(), <int>[1, 2, 3, 4]);
+    // No temporary copy is left next to the target.
+    expect(
+        existing.parent
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.optimizing')),
+        isEmpty);
+
+    // A successful run then replaces the existing target.
+    final second = await document.optimizeToFile(outputPath);
+    expect(second.ok, isTrue);
+    expect(await pageCountOf(outputPath), greaterThan(0));
   });
 
   testWidgets('a second run while one is in flight is rejected',

@@ -8,6 +8,8 @@
  *
  */
 
+import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
+import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
 import 'package:compdfkit_flutter/page/cpdf_text_range.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -51,11 +53,15 @@ class CPDFTextSearcher {
   ///   'keywords', searchOptions: CPDFSearchOptions.caseInsensitive);
   /// ```
   /// selection can be made on the search results using the `selection()` method.
-  Future<List<CPDFTextRange>> searchText(String keywords,
-      {searchOptions = CPDFSearchOptions.caseInsensitive}) async {
+  Future<List<CPDFTextRange>> searchText(
+    String keywords, {
+    searchOptions = CPDFSearchOptions.caseInsensitive,
+  }) async {
     _searchResults.clear();
-    final rawList = await _channel.invokeMethod('search_text',
-        {'keywords': keywords, 'search_options': searchOptions.nativeValue});
+    final rawList = await _channel.invokeSpec(CPDFDocumentMethods.searchText, {
+      CPDFChannelKeys.keywords: keywords,
+      CPDFChannelKeys.searchOptions: searchOptions.nativeValue,
+    });
     if (rawList is! List) return [];
 
     try {
@@ -85,7 +91,10 @@ class CPDFTextSearcher {
   /// await searcher.selection(range);
   /// ```
   Future<void> selection(CPDFTextRange range) async {
-    return await _channel.invokeMethod('search_text_selection', range.toJson());
+    return await _channel.invokeSpec(
+      CPDFDocumentMethods.searchTextSelection,
+      range.toJson(),
+    );
   }
 
   /// Clears the current search results.
@@ -96,6 +105,6 @@ class CPDFTextSearcher {
   /// ```
   Future<void> clearSearch() async {
     _searchResults.clear();
-    return await _channel.invokeMethod('search_text_clear');
+    return await _channel.invokeSpec(CPDFDocumentMethods.searchTextClear);
   }
 }

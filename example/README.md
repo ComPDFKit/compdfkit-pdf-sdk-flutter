@@ -2,9 +2,9 @@
 
 A feature-rich sample app demonstrating PDF viewing, annotation, forms, page editing, content editing, search, security, and UI customization with `compdfkit_flutter`.
 
-![Platform](https://img.shields.io/badge/platform-iOS%20%7C%20Android-blue)
-![Dart](https://img.shields.io/badge/dart-%3E%3D3.0.5-blue)
-![Flutter](https://img.shields.io/badge/flutter-%3E%3D3.3.0-blue)
+![Platform](https://img.shields.io/badge/platform-iOS%20%7C%20Android%20%7C%20Web-blue)
+![Dart](https://img.shields.io/badge/dart-%3E%3D3.4.0-blue)
+![Flutter](https://img.shields.io/badge/flutter-%3E%3D3.22.0-blue)
 
 
 <p align="center">
@@ -34,6 +34,54 @@ flutter run                # Run on device/emulator
 1. Obtain a license from [ComPDFKit](https://www.compdf.com).
 2. Save it to `assets/license_key_flutter.xml`.
 3. The app loads this file automatically via `AppAssets.licenseKeyFlutter`.
+
+The WebViewer runtime is intentionally not committed to this repository. From
+the repository root, prepare the verified 3.0.0 runtime before the first Web run:
+
+```bash
+./tool/bootstrap_webviewer_runtime.sh
+```
+
+The script downloads the official archive once into a shared local cache and
+installs only the runtime into the ignored `web/compdfkit-webviewer/` directory.
+That directory directly contains `webviewer.global.js` and `webviewer/`.
+Codex worktrees can run the same command in their Local Environment setup script.
+
+The Web example includes a default evaluation key. After preparing the
+runtime, start it with:
+
+```bash
+flutter run -d chrome
+```
+
+To override the example key, keep your Web license in a local JSON file that
+is not committed:
+
+```json
+{"COMPDFKIT_WEB_LICENSE":"<your Web license XML>"}
+```
+
+Then run:
+
+```bash
+flutter run -d chrome --dart-define-from-file=/absolute/path/to/web-license.json
+```
+
+To host the versioned runtime at another same-origin path, also pass:
+
+```bash
+--dart-define=COMPDFKIT_WEB_ASSET_BASE_URL=/vendor/compdfkit/3.0.0/
+```
+
+The current WebViewer bridge reads the controller from an iframe and therefore
+does not support a cross-origin CDN URL. A reverse proxy or CDN path exposed
+through the Flutter application's own origin is supported.
+
+The Web example uses `compdfkit_web.dart`; native examples continue to use the
+Android/iOS APIs and are not exposed through the Web controller. Both platform
+entrypoints use the `CPDFReaderWidget` name, but return different, isolated
+controller types. Replace the evaluation key before shipping a production
+application.
 
 ---
 
@@ -92,6 +140,11 @@ lib/
 
 - Xcode 12+ & CocoaPods
 - iOS 15.0+
+
+### Web
+
+- A modern browser with WebAssembly support
+- A ComPDFKit Web license
 
 ---
 

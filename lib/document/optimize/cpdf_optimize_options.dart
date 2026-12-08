@@ -6,41 +6,36 @@
 // This notice may not be removed from this file.
 
 import 'package:compdfkit_flutter/document/optimize/cpdf_color_space_convert_options.dart';
-import 'package:compdfkit_flutter/document/optimize/cpdf_compress_algorithm.dart';
+import 'package:compdfkit_flutter/document/optimize/cpdf_optimize_contract.dart';
 import 'package:compdfkit_flutter/document/optimize/cpdf_optimize_flag.dart';
 import 'package:compdfkit_flutter/document/optimize/cpdf_optimize_image_options.dart';
 
 /// The full set of options driving a document optimization run.
 ///
-/// Every default value mirrors the corresponding field initializer of the
-/// Android `CPDFDocument.CPDFOptimizeOptions` class and the iOS core defaults.
+/// Default values, payload keys, value ranges and the meaning of a missing
+/// payload entry are defined once in `CPDFOptimizeContract`. The native
+/// platforms read the payload produced by [toJson] as is.
 class CPDFOptimizeOptions {
   const CPDFOptimizeOptions({
-    this.flags = CPDFOptimizeFlag.defaults,
-    this.imageQuality = 40.0,
-    this.colorImageOptions = const CPDFOptimizeImageOptions(
-      upperPpi: 225,
-      targetPpi: 150,
-      quality: 40,
-      blockSize: 256,
-      compressAlgorithm: CPDFCompressAlgorithm.jpeg2000,
-    ),
-    this.grayscaleImageOptions = const CPDFOptimizeImageOptions(
-      upperPpi: 225,
-      targetPpi: 150,
-      quality: 40,
-      blockSize: 256,
-      compressAlgorithm: CPDFCompressAlgorithm.jpeg2000,
-    ),
-    this.monochromeImageOptions = const CPDFOptimizeImageOptions(
-      upperPpi: 450,
-      targetPpi: 300,
-      quality: 40,
-      blockSize: 256,
-      compressAlgorithm: CPDFCompressAlgorithm.jbig2,
-    ),
-    this.colorSpaceConvert = const CPDFColorSpaceConvertOptions(),
-  });
+    this.flags = CPDFOptimizeContract.defaultFlags,
+    this.imageQuality = CPDFOptimizeContract.defaultImageQuality,
+    this.colorImageOptions = CPDFOptimizeContract.defaultColorImageOptions,
+    this.grayscaleImageOptions =
+        CPDFOptimizeContract.defaultGrayscaleImageOptions,
+    this.monochromeImageOptions =
+        CPDFOptimizeContract.defaultMonochromeImageOptions,
+    this.colorSpaceConvert = CPDFOptimizeContract.defaultColorSpaceConvert,
+  }) : _unknownFlagBits = 0;
+
+  const CPDFOptimizeOptions._({
+    required this.flags,
+    required this.imageQuality,
+    required this.colorImageOptions,
+    required this.grayscaleImageOptions,
+    required this.monochromeImageOptions,
+    required this.colorSpaceConvert,
+    required int unknownFlagBits,
+  }) : _unknownFlagBits = unknownFlagBits;
 
   /// The optimization steps to run.
   ///
@@ -66,39 +61,72 @@ class CPDFOptimizeOptions {
   /// Optional ICC driven color space conversion. Disabled by default.
   final CPDFColorSpaceConvertOptions colorSpaceConvert;
 
+  /// Bits of a native flag mask that no [CPDFOptimizeFlag] claims, e.g. steps
+  /// added by a newer native SDK. They are kept from [fromJson] through
+  /// [copyWith] to [toJson], so reading the native options and sending them
+  /// back does not silently turn those steps off. Passing `flags` to
+  /// [copyWith] replaces the whole mask and drops them.
+  final int _unknownFlagBits;
+
+  /// The complete channel payload. Every key of the contract is present.
   Map<String, dynamic> toJson() => {
-        'flags': flags.toMask(),
-        'image_quality': imageQuality,
-        'color_image_options': colorImageOptions.toJson(),
-        'grayscale_image_options': grayscaleImageOptions.toJson(),
-        'monochrome_image_options': monochromeImageOptions.toJson(),
-        'color_space_convert': colorSpaceConvert.toJson(),
+        CPDFOptimizeContract.flags: flags.toMask() | _unknownFlagBits,
+        CPDFOptimizeContract.imageQuality: imageQuality,
+        CPDFOptimizeContract.colorImageOptions: colorImageOptions.toJson(),
+        CPDFOptimizeContract.grayscaleImageOptions:
+            grayscaleImageOptions.toJson(),
+        CPDFOptimizeContract.monochromeImageOptions:
+            monochromeImageOptions.toJson(),
+        CPDFOptimizeContract.colorSpaceConvert: colorSpaceConvert.toJson(),
       };
 
+  /// Parses a payload, typically the one reported by `get_optimize_options`.
+  ///
+  /// A missing or malformed entry falls back to the contract default of that
+  /// entry, including [flags]. Partial image payloads fall back per key to the
+  /// default of their own image class. Flag bits that no [CPDFOptimizeFlag]
+  /// claims are not listed in [flags] but are kept and written back by
+  /// [toJson].
   factory CPDFOptimizeOptions.fromJson(Map<dynamic, dynamic> json) {
-    const fallback = CPDFOptimizeOptions();
-    final color = json['color_image_options'];
-    final grayscale = json['grayscale_image_options'];
-    final monochrome = json['monochrome_image_options'];
-    final convert = json['color_space_convert'];
-    return CPDFOptimizeOptions(
-      flags: CPDFOptimizeFlag.fromMask((json['flags'] as num?)?.toInt() ?? 0),
+    final flags = json[CPDFOptimizeContract.flags];
+    final mask = flags is num ? flags.toInt() : null;
+    final convert = json[CPDFOptimizeContract.colorSpaceConvert];
+    return CPDFOptimizeOptions._(
+      flags: mask != null
+          ? CPDFOptimizeFlag.fromMask(mask)
+          : CPDFOptimizeContract.defaultFlags,
+      unknownFlagBits: mask != null ? CPDFOptimizeFlag.unknownBits(mask) : 0,
       imageQuality:
-          (json['image_quality'] as num?)?.toDouble() ?? fallback.imageQuality,
-      colorImageOptions: color is Map
-          ? CPDFOptimizeImageOptions.fromJson(color)
-          : fallback.colorImageOptions,
-      grayscaleImageOptions: grayscale is Map
-          ? CPDFOptimizeImageOptions.fromJson(grayscale)
-          : fallback.grayscaleImageOptions,
-      monochromeImageOptions: monochrome is Map
-          ? CPDFOptimizeImageOptions.fromJson(monochrome)
-          : fallback.monochromeImageOptions,
+          (json[CPDFOptimizeContract.imageQuality] as num?)?.toDouble() ??
+              CPDFOptimizeContract.defaultImageQuality,
+      colorImageOptions: _image(json, CPDFOptimizeContract.colorImageOptions),
+      grayscaleImageOptions:
+          _image(json, CPDFOptimizeContract.grayscaleImageOptions),
+      monochromeImageOptions:
+          _image(json, CPDFOptimizeContract.monochromeImageOptions),
       colorSpaceConvert: convert is Map
           ? CPDFColorSpaceConvertOptions.fromJson(convert)
-          : fallback.colorSpaceConvert,
+          : CPDFOptimizeContract.defaultColorSpaceConvert,
     );
   }
+
+  static CPDFOptimizeImageOptions _image(
+      Map<dynamic, dynamic> json, String key) {
+    final fallback = CPDFOptimizeContract.defaultImageOptions[key]!;
+    final value = json[key];
+    return value is Map
+        ? CPDFOptimizeImageOptions.fromJson(value, fallback: fallback)
+        : fallback;
+  }
+
+  /// Returns the first contract violation of these options, or `null` when
+  /// they can be sent to the native side.
+  ///
+  /// `CPDFDocument.optimizeToFile` calls it before touching the channel and
+  /// reports a violation as `INVALID_OPTIMIZE_OPTIONS`.
+  ///
+  /// Since v3.3.0
+  String? validate() => CPDFOptimizeContract.validate(toJson());
 
   CPDFOptimizeOptions copyWith({
     Set<CPDFOptimizeFlag>? flags,
@@ -108,8 +136,10 @@ class CPDFOptimizeOptions {
     CPDFOptimizeImageOptions? monochromeImageOptions,
     CPDFColorSpaceConvertOptions? colorSpaceConvert,
   }) {
-    return CPDFOptimizeOptions(
+    return CPDFOptimizeOptions._(
       flags: flags ?? this.flags,
+      // Explicit flags replace the whole mask, unknown native bits included.
+      unknownFlagBits: flags == null ? _unknownFlagBits : 0,
       imageQuality: imageQuality ?? this.imageQuality,
       colorImageOptions: colorImageOptions ?? this.colorImageOptions,
       grayscaleImageOptions:
@@ -121,6 +151,7 @@ class CPDFOptimizeOptions {
   }
 
   @override
-  String toString() => 'CPDFOptimizeOptions(flags: ${flags.toMask()}, '
+  String toString() =>
+      'CPDFOptimizeOptions(flags: ${flags.toMask() | _unknownFlagBits}, '
       'imageQuality: $imageQuality)';
 }

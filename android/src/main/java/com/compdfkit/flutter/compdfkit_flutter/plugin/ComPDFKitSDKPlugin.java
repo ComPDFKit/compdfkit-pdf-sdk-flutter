@@ -9,6 +9,11 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.plugin;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
+import com.compdfkit.flutter.compdfkit_flutter.bridge.CPDFArgumentException;
+import com.compdfkit.flutter.compdfkit_flutter.bridge.CPDFCallDecoder;
+import com.compdfkit.flutter.compdfkit_flutter.bridge.CPDFMethodSpec;
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.SdkSpecs;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.CREATE_DOCUMENT;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.CREATE_DOCUMENT_PLUGIN;
 import static com.compdfkit.flutter.compdfkit_flutter.constants.CPDFConstants.ChannelMethod.CREATE_URI;
@@ -80,13 +85,24 @@ public class ComPDFKitSDKPlugin extends BaseMethodChannelPlugin implements Plugi
 
     @Override
     public void onMethodCall(@NonNull MethodCall call, @NonNull MethodChannel.Result result) {
+        CPDFMethodSpec spec = SdkSpecs.find(call.method);
+        if (spec == null) {
+            result.notImplemented();
+            return;
+        }
+        try {
+            CPDFCallDecoder.decode(call, spec);
+        } catch (CPDFArgumentException e) {
+            CPDFCallDecoder.reportError(result, e);
+            return;
+        }
         switch (call.method) {
             case INIT_SDK:
-                String key = call.argument("key");
+                String key = call.argument(Keys.KEY);
                 SdkCoreOps.initSdk(context, key, result);
                 break;
             case INIT_SDK_KEYS:
-                String androidLicenseKey = call.argument("androidOnlineLicense");
+                String androidLicenseKey = call.argument(Keys.ANDROID_ONLINE_LICENSE);
                 SdkCoreOps.initSdkKeys(context, androidLicenseKey, result);
                 break;
             case INIT_SDK_WITH_PATH:
@@ -100,9 +116,9 @@ public class ComPDFKitSDKPlugin extends BaseMethodChannelPlugin implements Plugi
                 result.success(com.compdfkit.core.document.CPDFSdk.getSDKBuildTag());
                 break;
             case OPEN_DOCUMENT:
-                String filePath = call.argument("document");
-                String password = call.argument("password");
-                String configurationJson = call.argument("configuration");
+                String filePath = call.argument(Keys.DOCUMENT);
+                String password = call.argument(Keys.PASSWORD);
+                String configurationJson = call.argument(Keys.CONFIGURATION);
                 SdkDocumentOps.openDocument(context, filePath, password, configurationJson);
                 result.success(null);
                 break;
@@ -118,20 +134,20 @@ public class ComPDFKitSDKPlugin extends BaseMethodChannelPlugin implements Plugi
                 }
                 break;
             case CREATE_URI:
-                String fileName = call.argument("file_name");
-                String mimeType = call.argument("mime_type");
-                String childDirectoryName = call.argument("child_directory_name");
+                String fileName = call.argument(Keys.FILE_NAME);
+                String mimeType = call.argument(Keys.MIME_TYPE);
+                String childDirectoryName = call.argument(Keys.CHILD_DIRECTORY_NAME);
                 SdkCoreOps.createUri(context, fileName, mimeType, childDirectoryName, result);
                 break;
             case SET_IMPORT_FONT_DIRECTORY:
-                String importFontDir = call.argument("dir_path");
-                boolean addSysFont = call.argument("add_sys_font");
+                String importFontDir = call.argument(Keys.DIR_PATH);
+                boolean addSysFont = call.argument(Keys.ADD_SYS_FONT);
                 SdkFontOps.setImportFontDirectory(importFontDir, addSysFont);
                 result.success(true);
                 break;
             case UPDATE_IMPORT_FONT_DIRECTORY:
-                String updateFontDir = call.argument("dir_path");
-                boolean addSysFont1 = call.argument("add_sys_font");
+                String updateFontDir = call.argument(Keys.DIR_PATH);
+                boolean addSysFont1 = call.argument(Keys.ADD_SYS_FONT);
                 SdkFontOps.updateImportFontDirectory(updateFontDir, addSysFont1, result);
                 break;
             case CREATE_DOCUMENT_PLUGIN: {

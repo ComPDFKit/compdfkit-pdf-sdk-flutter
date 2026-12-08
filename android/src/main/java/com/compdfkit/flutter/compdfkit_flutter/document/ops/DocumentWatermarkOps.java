@@ -10,6 +10,7 @@
 
 package com.compdfkit.flutter.compdfkit_flutter.document.ops;
 
+import com.compdfkit.flutter.compdfkit_flutter.constants.CPDFChannelContract.Keys;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -48,7 +49,7 @@ public final class DocumentWatermarkOps {
     public static void createWatermark(@NonNull CPDFDocumentContext context,
             @NonNull MethodCall call, @NonNull MethodChannel.Result result) {
         CPDFDocument document = context.requireDocument();
-        String type = call.argument("type");
+        String type = call.argument(Keys.TYPE);
         CPDFWatermark.Type watermarkType = toWatermarkType(type);
         if (watermarkType == CPDFWatermark.Type.WATERMARK_TYPE_UNKWON) {
             result.error(ERROR_WATERMARK_FAIL, "Invalid watermark type", "");
@@ -97,7 +98,7 @@ public final class DocumentWatermarkOps {
             result.success(null);
             return;
         }
-        boolean exportImage = getBoolean(call, "export_image", false);
+        boolean exportImage = getBoolean(call, Keys.EXPORT_IMAGE, false);
         Map<String, Object> info = toMap(context, watermark, getIndex(call), exportImage);
         watermark.release();
         result.success(info);
@@ -107,7 +108,7 @@ public final class DocumentWatermarkOps {
             @NonNull MethodCall call,
             @NonNull MethodChannel.Result result) {
         CPDFDocument document = context.requireDocument();
-        boolean exportImages = getBoolean(call, "export_images", false);
+        boolean exportImages = getBoolean(call, Keys.EXPORT_IMAGES, false);
         List<Map<String, Object>> watermarks = new ArrayList<>();
         for (int i = 0; i < document.getWatermarkCount(); i++) {
             CPDFWatermark watermark = document.getWatermark(i);
@@ -129,7 +130,7 @@ public final class DocumentWatermarkOps {
             return;
         }
 
-        String type = call.argument("type");
+        String type = call.argument(Keys.TYPE);
         CPDFWatermark.Type watermarkType = toWatermarkType(type);
         if (watermarkType != CPDFWatermark.Type.WATERMARK_TYPE_UNKWON
                 && watermark.getType() != watermarkType) {
@@ -146,7 +147,7 @@ public final class DocumentWatermarkOps {
         }
 
         if (watermark.getType() == CPDFWatermark.Type.WATERMARK_TYPE_IMG) {
-            String imagePath = call.argument("image_path");
+            String imagePath = call.argument(Keys.IMAGE_PATH);
             if (TextUtils.isEmpty(imagePath)) {
                 boolean success = applyWatermark(call, watermark, null);
                 if (success) {
@@ -200,8 +201,7 @@ public final class DocumentWatermarkOps {
                 watermarkCount--) {
             CPDFWatermark watermark = document.getWatermark(watermarkCount - 1);
             if (watermark != null) {
-                boolean clearResult = watermark.clear();
-                Log.i("水印", "移除结果:" + clearResult);
+                watermark.clear();
                 watermark.release();
             }
         }
@@ -211,21 +211,21 @@ public final class DocumentWatermarkOps {
 
     private static boolean applyWatermark(@NonNull MethodCall call,
             @NonNull CPDFWatermark watermark, @Nullable ImageInfo imageInfo) {
-        String textContent = call.argument("text_content");
-        String textColor = call.argument("text_color");
-        int fontSize = getInt(call, "font_size", 30);
-        double scale = getDouble(call, "scale", 1.0);
-        double rotation = getDouble(call, "rotation", 45.0);
-        double opacity = getDouble(call, "opacity", 1.0);
-        String vertalign = call.argument("vertical_alignment");
-        String horizalign = call.argument("horizontal_alignment");
-        int vertOffset = getInt(call, "vertical_offset", 0);
-        int horizOffset = getInt(call, "horizontal_offset", 0);
-        String pages = call.argument("pages");
-        boolean isFront = getBoolean(call, "is_front", true);
-        boolean isFullScreen = getBoolean(call, "is_tile_page", false);
-        int horizontalSpacing = getInt(call, "horizontal_spacing", 0);
-        int verticalSpacing = getInt(call, "vertical_spacing", 0);
+        String textContent = call.argument(Keys.TEXT_CONTENT);
+        String textColor = call.argument(Keys.TEXT_COLOR);
+        int fontSize = getInt(call, Keys.FONT_SIZE, 30);
+        double scale = getDouble(call, Keys.SCALE, 1.0);
+        double rotation = getDouble(call, Keys.ROTATION, 45.0);
+        double opacity = getDouble(call, Keys.OPACITY, 1.0);
+        String vertalign = call.argument(Keys.VERTICAL_ALIGNMENT);
+        String horizalign = call.argument(Keys.HORIZONTAL_ALIGNMENT);
+        int vertOffset = getInt(call, Keys.VERTICAL_OFFSET, 0);
+        int horizOffset = getInt(call, Keys.HORIZONTAL_OFFSET, 0);
+        String pages = call.argument(Keys.PAGES);
+        boolean isFront = getBoolean(call, Keys.IS_FRONT, true);
+        boolean isFullScreen = getBoolean(call, Keys.IS_TILE_PAGE, false);
+        int horizontalSpacing = getInt(call, Keys.HORIZONTAL_SPACING, 0);
+        int verticalSpacing = getInt(call, Keys.VERTICAL_SPACING, 0);
 
         CPDFWatermark.Type type = watermark.getType();
         if (type == CPDFWatermark.Type.WATERMARK_TYPE_TEXT) {
@@ -259,18 +259,18 @@ public final class DocumentWatermarkOps {
     @Nullable
     private static String validateWatermarkInput(@NonNull MethodCall call,
             @NonNull CPDFWatermark.Type type, boolean isCreate) {
-        String pages = call.argument("pages");
+        String pages = call.argument(Keys.PAGES);
         if (TextUtils.isEmpty(pages)) {
             return "The page range cannot be empty, please set the page range, for example: pages: \"0,1,2,3\"";
         }
 
         if (type == CPDFWatermark.Type.WATERMARK_TYPE_TEXT) {
-            String textContent = call.argument("text_content");
+            String textContent = call.argument(Keys.TEXT_CONTENT);
             if (TextUtils.isEmpty(textContent)) {
                 return "Add text watermark, the text cannot be empty";
             }
         } else if (type == CPDFWatermark.Type.WATERMARK_TYPE_IMG) {
-            String imagePath = call.argument("image_path");
+            String imagePath = call.argument(Keys.IMAGE_PATH);
             if (isCreate && TextUtils.isEmpty(imagePath)) {
                 return "image path is empty";
             }
@@ -346,7 +346,7 @@ public final class DocumentWatermarkOps {
     private static void applyImageWatermark(@NonNull MethodCall call,
             @NonNull MethodChannel.Result result,
             @NonNull ImageCallback callback) {
-        String imagePath = call.argument("image_path");
+        String imagePath = call.argument(Keys.IMAGE_PATH);
         if (TextUtils.isEmpty(imagePath)) {
             result.error(ERROR_WATERMARK_FAIL, "Image path is empty", "");
             return;
@@ -390,7 +390,7 @@ public final class DocumentWatermarkOps {
     }
 
     private static int getIndex(@NonNull MethodCall call) {
-        return getInt(call, "index", -1);
+        return getInt(call, Keys.INDEX, -1);
     }
 
     private static int getInt(@NonNull MethodCall call, @NonNull String key, int defaultValue) {
