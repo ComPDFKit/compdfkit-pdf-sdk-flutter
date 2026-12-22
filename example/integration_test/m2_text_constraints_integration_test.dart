@@ -9,9 +9,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:compdfkit_flutter/compdfkit.dart';
-import 'package:compdfkit_flutter/document/cpdf_document_session.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/document/cpdf_document.dart';
+import 'package:compdfkit_flutter/document/cpdf_document_session.dart';
 import 'package:compdfkit_flutter/platform/cpdf_native_document_session.dart';
 import 'package:compdfkit_flutter/util/cpdf_file_util.dart';
 import 'package:flutter/foundation.dart' show debugPrintSynchronously;

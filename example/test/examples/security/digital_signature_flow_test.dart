@@ -8,10 +8,9 @@
 import 'package:compdfkit_flutter/annotation/form/cpdf_signature_widget.dart';
 import 'package:compdfkit_flutter/signature/cpdf_digital_signature.dart';
 import 'package:compdfkit_flutter/util/cpdf_rectf.dart';
+import 'package:compdfkit_flutter_example/examples/security/digital_signature/digital_signature_flow.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:compdfkit_flutter_example/examples/security/digital_signature/digital_signature_flow.dart';
 
 void main() {
   final widget = CPDFSignatureWidget(

@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../shared/category_info.dart';
 import '../shared/example_item.dart';
 import '../shared/example_route_type.dart';
+import 'api_form_creation_mode_example.dart';
 import 'create_form_fields_example.dart';
 import 'custom_form_creation_example.dart';
 import 'edit_form_default_style_example.dart';
@@ -17,7 +18,6 @@ import 'fill_form_example.dart';
 import 'form_data_import_export_example.dart';
 import 'form_field_operations_example.dart';
 import 'intercept_widget_action_example.dart';
-import 'api_form_creation_mode_example.dart';
 
 /// Forms category registry file
 ///

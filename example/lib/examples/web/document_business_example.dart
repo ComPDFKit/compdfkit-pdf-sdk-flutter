@@ -10,42 +10,41 @@ import 'dart:convert';
 
 import 'package:compdfkit_flutter/annotation/cpdf_ink_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_polygon_annotation.dart';
-
 import 'package:compdfkit_flutter/compdfkit_web.dart';
 import 'package:compdfkit_flutter/document/action/cpdf_goto_action.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:file_picker/file_picker.dart';
 
-import 'shared/web_annotation_summary.dart';
-import 'shared/web_example_environment.dart';
-import 'shared/web_example_workspace.dart';
-import 'shared/web_example_panel.dart';
-import 'document_business_scenario.dart';
-import 'controller/widgets/web_control_components.dart';
-import 'controller/widgets/web_operation_feedback.dart';
+import '../../app/web_example_design.dart';
 import 'controller/web_viewer_session_controller.dart'
     show WebOperationFeedback, WebOperationPhase;
-import '../../app/web_example_design.dart';
-import 'shared/web_form_summary.dart';
+import 'controller/widgets/web_control_components.dart';
+import 'controller/widgets/web_operation_feedback.dart';
+import 'document_business_scenario.dart';
+import 'shared/web_annotation_summary.dart';
+import 'shared/web_example_environment.dart';
+import 'shared/web_example_panel.dart';
+import 'shared/web_example_workspace.dart';
 import 'shared/web_form_persistence.dart';
+import 'shared/web_form_summary.dart';
 import 'shared/web_outline_summary.dart';
 
 export 'document_business_scenario.dart' show WebDocumentBusinessKind;
 
-part 'document_business/business_components.dart';
 part 'document_business/annotation_controls.dart';
-part 'document_business/annotation_markup_controls.dart';
-part 'document_business/annotation_links_controls.dart';
-part 'document_business/annotation_shapes_controls.dart';
-part 'document_business/annotation_replies_controls.dart';
 part 'document_business/annotation_free_text_controls.dart';
+part 'document_business/annotation_links_controls.dart';
+part 'document_business/annotation_markup_controls.dart';
 part 'document_business/annotation_notes_controls.dart';
+part 'document_business/annotation_replies_controls.dart';
+part 'document_business/annotation_shapes_controls.dart';
+part 'document_business/business_components.dart';
+part 'document_business/business_usage.dart';
 part 'document_business/form_controls.dart';
-part 'document_business/xfdf_controls.dart';
 part 'document_business/outline_controls.dart';
 part 'document_business/persistence_verification.dart';
-part 'document_business/business_usage.dart';
+part 'document_business/xfdf_controls.dart';
 
 enum _AnnotationTools { notes, freeText, shapes, replies, links, markup }
 

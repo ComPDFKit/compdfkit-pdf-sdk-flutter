@@ -9,10 +9,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
-import 'package:web/web.dart' as web;
-import 'package:flutter/material.dart';
+
 import 'package:compdfkit_flutter/compdfkit_web.dart';
 import 'package:compdfkit_flutter_example/examples/web/shared/web_example_environment.dart';
+import 'package:flutter/material.dart';
+import 'package:web/web.dart' as web;
 
 CPDFWebReaderController? active;
 final events = <String>[];

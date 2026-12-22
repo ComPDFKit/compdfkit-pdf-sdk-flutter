@@ -10,9 +10,9 @@ import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../../../app/web_example_design.dart';
+import '../../web_example_runtime.dart';
 import '../web_viewer_session_controller.dart';
 import '../widgets/web_control_components.dart';
-import '../../web_example_runtime.dart';
 
 class ViewerConfigurationControls extends StatefulWidget {
   const ViewerConfigurationControls({

@@ -7,13 +7,14 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
-import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
+
 import 'package:compdfkit_flutter/annotation/cpdf_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_annotation_registry.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_text_stamp.dart';
 import 'package:compdfkit_flutter/annotation/form/cpdf_widget.dart';
 import 'package:compdfkit_flutter/annotation/form/cpdf_widget_registry.dart';
+import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
+import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
 import 'package:compdfkit_flutter/configuration/attributes/cpdf_annot_attr_base.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_configuration.dart';
 import 'package:compdfkit_flutter/edit/cpdf_edit_area.dart';
@@ -27,8 +28,8 @@ import 'package:flutter/services.dart';
 
 import '../configuration/cpdf_options.dart';
 import '../document/cpdf_document.dart';
-import '../util/extension/cpdf_color_extension.dart';
 import '../platform/cpdf_reader_platform.dart';
+import '../util/extension/cpdf_color_extension.dart';
 import 'cpdf_reader_widget.dart';
 
 /// PDF Reader Widget Controller

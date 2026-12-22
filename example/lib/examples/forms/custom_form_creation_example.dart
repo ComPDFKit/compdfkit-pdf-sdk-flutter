@@ -18,8 +18,8 @@ import 'package:compdfkit_flutter/configuration/contextmenu/cpdf_form_mode_conte
 import 'package:compdfkit_flutter/configuration/cpdf_configuration.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
-import 'package:compdfkit_flutter_example/widgets/dialogs/link_config_dialog.dart';
 import 'package:compdfkit_flutter_example/features/forms/form_field_options_page.dart';
+import 'package:compdfkit_flutter_example/widgets/dialogs/link_config_dialog.dart';
 import 'package:flutter/material.dart';
 
 import '../../constants/asset_paths.dart';

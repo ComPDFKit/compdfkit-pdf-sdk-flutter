@@ -5,9 +5,9 @@
 // UNAUTHORIZED REPRODUCTION OR DISTRIBUTION IS SUBJECT TO CIVIL AND CRIMINAL PENALTIES.
 // This notice may not be removed from this file.
 
-import 'cpdf_web_reader_controller.dart';
 import '../document/cpdf_document_session.dart';
 import '../platform/cpdf_reader_platform.dart';
+import 'cpdf_web_reader_controller.dart';
 
 /// Adapter from [CPDFWebReaderController] to the common reader contract.
 ///

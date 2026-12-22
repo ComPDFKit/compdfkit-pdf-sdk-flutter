@@ -9,9 +9,10 @@
  */
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
+import 'package:flutter/material.dart';
+
 import 'annotation_history_toolbar.dart';
 import 'annotation_mode_list.dart';
-import 'package:flutter/material.dart';
 
 class AnnotationToolbar extends StatelessWidget {
   final List<CPDFAnnotationType> availableAnnotationTypes;

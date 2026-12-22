@@ -12,12 +12,12 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:web/web.dart' as web;
 
+import '../platform/cpdf_reader_platform.dart';
 import 'compdfkit_web.dart';
 import 'cpdf_web_document_source.dart';
-import 'cpdf_web_reader_controller.dart';
 import 'cpdf_web_reader_backend.dart';
+import 'cpdf_web_reader_controller.dart';
 import 'cpdf_web_viewer_configuration.dart';
-import '../platform/cpdf_reader_platform.dart';
 
 /// Called after the WebViewer and its initial document are ready.
 typedef CPDFWebReaderCreatedCallback = void Function(

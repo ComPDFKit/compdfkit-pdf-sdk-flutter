@@ -1,3 +1,11 @@
+## 3.4.0
+
+### New Features
+
+1. Added support for ComPDF SDK for iOS V3.4.0.
+2. Added support for ComPDF SDK for Android V3.4.0.
+3. Migrated Android native SDK Maven repository to `https://maven.compdf.com/repository/maven-releases/` (scoped to `com.compdf`) and removed legacy Sonatype snapshot and `mavenLocal()` repository declarations.
+
 ## 3.3.0
 
 ### New Features

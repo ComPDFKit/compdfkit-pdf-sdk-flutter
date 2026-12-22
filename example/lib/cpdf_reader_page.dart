@@ -9,12 +9,13 @@
  */
 
 import 'package:compdfkit_flutter/annotation/cpdf_annotation.dart';
+import 'package:compdfkit_flutter/configuration/cpdf_configuration.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/edit/cpdf_edit_area.dart';
-import 'package:flutter/material.dart';
 import 'package:compdfkit_flutter/widgets/cpdf_reader_widget.dart';
 import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
-import 'package:compdfkit_flutter/configuration/cpdf_configuration.dart';
+import 'package:flutter/material.dart';
+
 import 'widgets/app_toolbar.dart';
 
 class CPDFReaderPage extends StatefulWidget {

@@ -10,15 +10,15 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
+import '../examples/web/document_business_example.dart';
 import '../examples/web/web_controller_example.dart';
 import '../examples/web/web_viewer_example.dart';
-import '../examples/web/document_business_example.dart';
 import '../theme/themes.dart';
+import 'home_page_web.dart';
 import 'web_category_page.dart';
 import 'web_example_catalog.dart';
-import 'home_page_web.dart';
-import 'web_example_routes.dart';
 import 'web_example_design.dart';
+import 'web_example_routes.dart';
 
 /// Uses a restrained browser-style transition for top-level example pages.
 class _WebPageTransitionsBuilder extends PageTransitionsBuilder {

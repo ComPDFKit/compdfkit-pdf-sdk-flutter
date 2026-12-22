@@ -16,13 +16,13 @@ import 'package:compdfkit_flutter_example/widgets/dialogs/link_config_dialog.dar
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
-import '../../utils/preferences_service.dart';
+import '../../constants/asset_paths.dart';
 import '../../features/annotations/signature_list_page.dart';
 import '../../features/annotations/stamp_list_page.dart';
 import '../../utils/file_util.dart';
+import '../../utils/preferences_service.dart';
 import '../../widgets/example_base.dart';
 import '../shared/example_document_loader.dart';
-import '../../constants/asset_paths.dart';
 
 /// Custom Annotation Creation Example
 ///

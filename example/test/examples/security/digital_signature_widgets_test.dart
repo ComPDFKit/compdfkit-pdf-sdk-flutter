@@ -8,11 +8,10 @@
 import 'package:compdfkit_flutter/signature/cpdf_digital_signature.dart';
 import 'package:compdfkit_flutter/signature/cpdf_signature_ltv.dart';
 import 'package:compdfkit_flutter/util/cpdf_rectf.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:compdfkit_flutter_example/examples/security/digital_signature/digital_signature_flow.dart';
 import 'package:compdfkit_flutter_example/examples/security/digital_signature/digital_signature_widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('wrong certificate password keeps dialog open', (tester) async {

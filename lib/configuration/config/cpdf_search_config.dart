@@ -8,9 +8,8 @@
  *
  */
 
-import 'package:flutter/material.dart';
-
 import 'package:compdfkit_flutter/util/extension/cpdf_color_extension.dart';
+import 'package:flutter/material.dart';
 
 class CPDFSearchConfig {
   final CPDFKeywordConfig normalKeyword;

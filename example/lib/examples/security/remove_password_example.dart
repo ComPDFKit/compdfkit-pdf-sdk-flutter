@@ -9,9 +9,9 @@ import 'package:compdfkit_flutter/configuration/cpdf_configuration.dart';
 import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
 import 'package:flutter/material.dart';
 
+import '../../constants/asset_paths.dart';
 import '../../utils/preferences_service.dart';
 import '../../widgets/example_base.dart';
-import '../../constants/asset_paths.dart';
 import '../shared/example_document_loader.dart';
 
 /// Remove Document Password Example

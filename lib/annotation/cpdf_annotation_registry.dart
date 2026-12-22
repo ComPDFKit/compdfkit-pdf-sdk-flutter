@@ -20,8 +20,8 @@ import 'package:compdfkit_flutter/annotation/cpdf_stamp_annotation.dart';
 
 import '../configuration/cpdf_options.dart';
 import 'cpdf_annotation.dart';
-import 'cpdf_polygon_annotation.dart';
 import 'cpdf_note_annotation.dart';
+import 'cpdf_polygon_annotation.dart';
 import 'cpdf_unknown_annotation.dart';
 
 /// Factory function used by [CPDFAnnotationRegistry] to create annotations.

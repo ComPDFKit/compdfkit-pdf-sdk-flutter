@@ -12,11 +12,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../constants/asset_paths.dart';
 import '../../utils/file_util.dart';
 import '../../utils/preferences_service.dart';
 import '../../widgets/example_base.dart';
 import '../shared/example_document_loader.dart';
-import '../../constants/asset_paths.dart';
 
 /// XFDF Import/Export Example
 ///

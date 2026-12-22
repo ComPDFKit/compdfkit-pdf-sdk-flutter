@@ -9,8 +9,9 @@
  */
 
 import 'package:compdfkit_flutter_example/model/cpdf_search_item.dart';
-import 'search_results_list.dart';
 import 'package:flutter/material.dart';
+
+import 'search_results_list.dart';
 
 /// A full-screen page widget that displays PDF text search results in a
 /// grouped, paginated list format.

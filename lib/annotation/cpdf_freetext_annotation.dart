@@ -5,8 +5,8 @@
 // UNAUTHORIZED REPRODUCTION OR DISTRIBUTION IS SUBJECT TO CIVIL AND CRIMINAL PENALTIES.
 // This notice may not be removed from this file.
 
-import 'package:compdfkit_flutter/annotation/cpdf_text_attribute.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_annotation.dart';
+import 'package:compdfkit_flutter/annotation/cpdf_text_attribute.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 
 /// Free text annotation model.

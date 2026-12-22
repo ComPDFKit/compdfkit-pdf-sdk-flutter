@@ -20,9 +20,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../constants/asset_paths.dart';
 import '../../widgets/example_base.dart';
 import '../shared/example_document_loader.dart';
-import '../../constants/asset_paths.dart';
 
 /// Add Annotation Example
 ///

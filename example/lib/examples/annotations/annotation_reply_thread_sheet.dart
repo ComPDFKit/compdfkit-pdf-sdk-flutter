@@ -10,9 +10,9 @@ import 'dart:convert';
 import 'package:compdfkit_flutter/annotation/cpdf_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_annotation_reply.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_annotation_state.dart';
-import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
-import 'package:compdfkit_flutter/platform/cpdf_native_reader_backend.dart';
 import 'package:compdfkit_flutter/document/cpdf_document_session.dart';
+import 'package:compdfkit_flutter/platform/cpdf_native_reader_backend.dart';
+import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
 import 'package:compdfkit_flutter_example/utils/file_util.dart';
 import 'package:flutter/material.dart';
 

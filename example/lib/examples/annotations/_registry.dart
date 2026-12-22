@@ -20,8 +20,8 @@ import 'edit_annotation_example.dart';
 import 'flatten_annotations_example.dart';
 import 'intercept_annotation_action_example.dart';
 import 'list_annotations_example.dart';
-import 'render_annotation_appearance_example.dart';
 import 'redaction_annotation_example.dart';
+import 'render_annotation_appearance_example.dart';
 import 'xfdf_operations_example.dart';
 
 /// Annotations category registry file

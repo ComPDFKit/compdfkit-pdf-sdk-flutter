@@ -6,10 +6,9 @@
 // This notice may not be removed from this file.
 // example/lib/main.dart
 
-import 'package:flutter/material.dart';
-
 import 'package:compdfkit_flutter_example/app/example_app.dart';
 import 'package:compdfkit_flutter_example/app/global_initializer.dart';
+import 'package:flutter/material.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

@@ -5,9 +5,9 @@
 // UNAUTHORIZED REPRODUCTION OR DISTRIBUTION IS SUBJECT TO CIVIL AND CRIMINAL PENALTIES.
 // This notice may not be removed from this file.
 
+import 'package:compdfkit_flutter_example/examples/web/shared/web_example_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:compdfkit_flutter_example/examples/web/shared/web_example_scaffold.dart';
 
 void main() {
   testWidgets(

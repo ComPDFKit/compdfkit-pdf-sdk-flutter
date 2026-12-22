@@ -23,7 +23,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/ComPDFKit/compdfkit-pdf-sdk-apple-package.git",
-            exact: "3.3.0"
+            exact: "3.4.0"
         ),
     ],
     targets: [

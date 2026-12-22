@@ -5,9 +5,9 @@
 // UNAUTHORIZED REPRODUCTION OR DISTRIBUTION IS SUBJECT TO CIVIL AND CRIMINAL PENALTIES.
 // This notice may not be removed from this file.
 
+import 'package:compdfkit_flutter/document/action/cpdf_uri_action.dart';
 import 'package:compdfkit_flutter/document/cpdf_destination.dart';
 import 'package:compdfkit_flutter/document/cpdf_outline.dart';
-import 'package:compdfkit_flutter/document/action/cpdf_uri_action.dart';
 import 'package:compdfkit_flutter_example/examples/web/shared/web_outline_summary.dart';
 import 'package:flutter_test/flutter_test.dart';
 

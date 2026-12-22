@@ -8,18 +8,18 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:compdfkit_flutter/compdfkit.dart';
-import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
-import 'package:compdfkit_flutter/document/cpdf_document.dart';
-import 'package:compdfkit_flutter/document/action/cpdf_goto_action.dart';
-import 'package:compdfkit_flutter/document/action/cpdf_uri_action.dart';
-import 'package:compdfkit_flutter/document/cpdf_document_session.dart';
-import 'package:compdfkit_flutter/annotation/cpdf_note_annotation.dart';
-import 'package:compdfkit_flutter/annotation/cpdf_line_annotation.dart';
-import 'package:compdfkit_flutter/annotation/cpdf_square_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_circle_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_freetext_annotation.dart';
+import 'package:compdfkit_flutter/annotation/cpdf_line_annotation.dart';
+import 'package:compdfkit_flutter/annotation/cpdf_note_annotation.dart';
+import 'package:compdfkit_flutter/annotation/cpdf_square_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_text_attribute.dart';
+import 'package:compdfkit_flutter/compdfkit.dart';
+import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
+import 'package:compdfkit_flutter/document/action/cpdf_goto_action.dart';
+import 'package:compdfkit_flutter/document/action/cpdf_uri_action.dart';
+import 'package:compdfkit_flutter/document/cpdf_document.dart';
+import 'package:compdfkit_flutter/document/cpdf_document_session.dart';
 import 'package:compdfkit_flutter/platform/cpdf_native_document_session.dart';
 import 'package:compdfkit_flutter/util/cpdf_file_util.dart';
 import 'package:compdfkit_flutter/util/cpdf_rectf.dart';

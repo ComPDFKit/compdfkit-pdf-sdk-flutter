@@ -13,10 +13,10 @@ import '../shared/example_route_type.dart';
 import 'delete_page_example.dart';
 import 'insert_page_example.dart';
 import 'move_page_example.dart';
+import 'page_thumbnails_example.dart';
 import 'pdf_file_thumbnail_list_example.dart';
 import 'rotate_page_example.dart';
 import 'split_document_example.dart';
-import 'page_thumbnails_example.dart';
 
 /// Pages category registry file
 ///

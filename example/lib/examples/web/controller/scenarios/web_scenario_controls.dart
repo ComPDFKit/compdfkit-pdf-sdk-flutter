@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../web_controller_scenario.dart';
 import '../web_viewer_session_controller.dart';
 import '../widgets/web_control_components.dart';
+import 'custom_ui_extensions_controls.dart';
 import 'document_source_controls.dart';
 import 'navigation_zoom_controls.dart';
 import 'output_controls.dart';
@@ -17,7 +18,6 @@ import 'reading_search_controls.dart';
 import 'runtime_controls.dart';
 import 'runtime_viewer_settings_controls.dart';
 import 'search_tools_controls.dart';
-import 'custom_ui_extensions_controls.dart';
 
 Widget buildWebScenarioControls(
   WebControllerExampleKind kind,

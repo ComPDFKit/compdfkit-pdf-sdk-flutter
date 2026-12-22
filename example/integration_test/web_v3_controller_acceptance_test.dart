@@ -5,23 +5,22 @@
 // UNAUTHORIZED REPRODUCTION OR DISTRIBUTION IS SUBJECT TO CIVIL AND CRIMINAL PENALTIES.
 // This notice may not be removed from this file.
 
-import 'package:compdfkit_flutter_example/examples/web/controller/web_viewer_session_controller.dart';
-import 'package:compdfkit_flutter_example/examples/web/controller/web_viewer_api.dart';
-import 'package:compdfkit_flutter_example/examples/web/document_business_example.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
-import 'package:web/web.dart' as web;
 
-import 'package:compdfkit_flutter/compdfkit_web.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_ink_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_polygon_annotation.dart';
+import 'package:compdfkit_flutter/compdfkit_web.dart';
+import 'package:compdfkit_flutter_example/examples/web/controller/web_viewer_api.dart';
+import 'package:compdfkit_flutter_example/examples/web/controller/web_viewer_session_controller.dart';
+import 'package:compdfkit_flutter_example/examples/web/document_business_example.dart';
 import 'package:compdfkit_flutter_example/examples/web/shared/web_example_environment.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:web/web.dart' as web;
 
 @JS('m2ProbeResult')
 external set _probe(JSString value);

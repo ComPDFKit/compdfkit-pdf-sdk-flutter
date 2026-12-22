@@ -5,9 +5,8 @@
 // UNAUTHORIZED REPRODUCTION OR DISTRIBUTION IS SUBJECT TO CIVIL AND CRIMINAL PENALTIES.
 // This notice may not be removed from this file.
 
-import 'package:flutter/foundation.dart';
-
 import 'package:compdfkit_flutter/compdfkit_web.dart';
+import 'package:flutter/foundation.dart';
 
 /// Testable boundary around the public WebViewer controller API.
 abstract interface class WebViewerApi {

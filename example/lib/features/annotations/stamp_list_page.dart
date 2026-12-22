@@ -8,11 +8,10 @@
  *
  */
 
+import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 import 'package:compdfkit_flutter/util/cpdf_file_util.dart';
 import 'package:flutter/material.dart';
-
 import 'package:flutter/services.dart';
-import 'package:compdfkit_flutter/configuration/cpdf_options.dart';
 
 import '../../constants/asset_paths.dart';
 import '../../widgets/app_toolbar.dart';

@@ -11,8 +11,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 
-import '../constants/asset_paths.dart';
 import '../app/settings_page.dart';
+import '../constants/asset_paths.dart';
 
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   const HomeAppBar({super.key});

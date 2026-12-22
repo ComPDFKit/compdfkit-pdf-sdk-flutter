@@ -13,15 +13,14 @@ import 'package:compdfkit_flutter/widgets/cpdf_reader_widget.dart';
 import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
 import 'package:flutter/material.dart';
 
+import '../../constants/asset_paths.dart';
+import '../../features/search/search_text_list_page.dart';
 import '../../model/cpdf_search_item.dart';
 import '../../utils/preferences_service.dart';
-import '../../features/search/search_text_list_page.dart';
 import '../../widgets/app_toolbar.dart';
 import '../../widgets/search_bar.dart';
 import '../../widgets/search_navigation_bar.dart';
 import '../shared/example_document_loader.dart';
-
-import '../../constants/asset_paths.dart';
 
 /// Text Search API Example
 ///

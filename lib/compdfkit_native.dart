@@ -6,7 +6,7 @@
 // This notice may not be removed from this file.
 
 export 'compdfkit.dart';
+export 'document/cpdf_document_session.dart';
+export 'platform/cpdf_native_reader_backend.dart';
 export 'widgets/cpdf_reader_widget.dart';
 export 'widgets/cpdf_reader_widget_controller.dart';
-export 'platform/cpdf_native_reader_backend.dart';
-export 'document/cpdf_document_session.dart';

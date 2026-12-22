@@ -5,11 +5,11 @@
 // UNAUTHORIZED REPRODUCTION OR DISTRIBUTION IS SUBJECT TO CIVIL AND CRIMINAL PENALTIES.
 // This notice may not be removed from this file.
 
-import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
-import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_markup_annotation.dart';
 import 'package:compdfkit_flutter/annotation/form/cpdf_widget.dart';
+import 'package:compdfkit_flutter/channel/cpdf_channel_contract.dart';
+import 'package:compdfkit_flutter/channel/cpdf_method_spec.dart';
 import 'package:compdfkit_flutter/page/cpdf_text_line.dart';
 import 'package:compdfkit_flutter/page/cpdf_text_range.dart';
 import 'package:compdfkit_flutter/util/cpdf_rectf.dart';

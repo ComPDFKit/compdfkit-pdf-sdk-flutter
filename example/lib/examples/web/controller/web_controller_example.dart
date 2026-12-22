@@ -8,13 +8,13 @@
 import 'package:compdfkit_flutter/compdfkit_web.dart';
 import 'package:flutter/material.dart';
 
-import '../shared/web_example_workspace.dart';
 import '../../../constants/asset_paths.dart';
+import '../shared/web_example_workspace.dart';
 import '../web_example_runtime.dart';
+import 'scenarios/runtime_controls.dart';
 import 'web_controller_scenario.dart';
 import 'web_viewer_session_controller.dart';
 import 'widgets/web_controller_workspace.dart';
-import 'scenarios/runtime_controls.dart';
 
 /// A runnable browser example for one group of WebViewer controller APIs.
 class WebControllerExample extends StatefulWidget {

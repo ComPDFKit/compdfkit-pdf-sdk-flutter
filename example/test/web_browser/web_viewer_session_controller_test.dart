@@ -11,8 +11,6 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:compdfkit_flutter_example/examples/web/shared/web_error_formatter.dart';
-
 import 'package:compdfkit_flutter/compdfkit_web.dart';
 import 'package:compdfkit_flutter_example/app/web_example_design.dart';
 import 'package:compdfkit_flutter_example/examples/web/controller/documents/web_document_catalog.dart';
@@ -21,13 +19,14 @@ import 'package:compdfkit_flutter_example/examples/web/controller/documents/web_
 import 'package:compdfkit_flutter_example/examples/web/controller/scenarios/document_source_controls.dart';
 import 'package:compdfkit_flutter_example/examples/web/controller/scenarios/navigation_zoom_controls.dart';
 import 'package:compdfkit_flutter_example/examples/web/controller/scenarios/reading_search_controls.dart';
-import 'package:compdfkit_flutter_example/examples/web/controller/scenarios/search_tools_controls.dart';
-import 'package:compdfkit_flutter_example/examples/web/controller/scenarios/runtime_viewer_settings_controls.dart';
 import 'package:compdfkit_flutter_example/examples/web/controller/scenarios/runtime_controls.dart';
-import 'package:compdfkit_flutter_example/examples/web/controller/web_viewer_api.dart';
+import 'package:compdfkit_flutter_example/examples/web/controller/scenarios/runtime_viewer_settings_controls.dart';
+import 'package:compdfkit_flutter_example/examples/web/controller/scenarios/search_tools_controls.dart';
 import 'package:compdfkit_flutter_example/examples/web/controller/web_controller_scenario.dart';
+import 'package:compdfkit_flutter_example/examples/web/controller/web_viewer_api.dart';
 import 'package:compdfkit_flutter_example/examples/web/controller/web_viewer_session_controller.dart';
 import 'package:compdfkit_flutter_example/examples/web/controller/widgets/web_control_panel.dart';
+import 'package:compdfkit_flutter_example/examples/web/shared/web_error_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

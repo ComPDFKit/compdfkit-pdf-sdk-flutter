@@ -10,8 +10,8 @@ library;
 
 import 'dart:async';
 import 'dart:js_interop';
-import 'dart:math' as math;
 import 'dart:js_interop_unsafe';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Color;
 
@@ -20,30 +20,30 @@ import 'package:web/web.dart' as web;
 
 import '../annotation/cpdf_annotation.dart';
 import '../annotation/cpdf_annotation_state.dart';
-import '../annotation/cpdf_note_annotation.dart';
-import '../annotation/cpdf_freetext_annotation.dart';
-import '../annotation/cpdf_square_annotation.dart';
 import '../annotation/cpdf_circle_annotation.dart';
-import '../annotation/cpdf_line_annotation.dart';
+import '../annotation/cpdf_freetext_annotation.dart';
 import '../annotation/cpdf_ink_annotation.dart';
-import '../annotation/cpdf_polygon_annotation.dart';
+import '../annotation/cpdf_line_annotation.dart';
 import '../annotation/cpdf_link_annotation.dart';
 import '../annotation/cpdf_markup_annotation.dart';
+import '../annotation/cpdf_note_annotation.dart';
+import '../annotation/cpdf_polygon_annotation.dart';
+import '../annotation/cpdf_square_annotation.dart';
 import '../annotation/form/cpdf_widget_registry.dart';
+import '../document/action/cpdf_goto_action.dart';
+import '../document/action/cpdf_uri_action.dart';
 import '../document/cpdf_destination.dart';
 import '../document/cpdf_document_session.dart';
 import '../document/cpdf_outline.dart';
-import '../document/action/cpdf_uri_action.dart';
-import '../document/action/cpdf_goto_action.dart';
-import 'internal/cpdf_web_annotation_codec.dart';
+import '../platform/cpdf_reader_platform.dart';
+import '../util/extension/cpdf_color_extension.dart';
 import 'cpdf_web_document_source.dart';
 import 'cpdf_web_outline.dart';
 import 'cpdf_web_search_result.dart';
 import 'cpdf_web_viewer_configuration.dart';
 import 'cpdf_web_viewer_exception.dart';
 import 'cpdf_web_viewer_options.dart';
-import '../platform/cpdf_reader_platform.dart';
-import '../util/extension/cpdf_color_extension.dart';
+import 'internal/cpdf_web_annotation_codec.dart';
 
 export 'cpdf_web_viewer_exception.dart';
 

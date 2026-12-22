@@ -7,9 +7,9 @@
 
 import 'dart:convert';
 
-import 'package:compdfkit_flutter/document/cpdf_outline.dart';
-import 'package:compdfkit_flutter/document/action/cpdf_uri_action.dart';
 import 'package:compdfkit_flutter/document/action/cpdf_goto_action.dart';
+import 'package:compdfkit_flutter/document/action/cpdf_uri_action.dart';
+import 'package:compdfkit_flutter/document/cpdf_outline.dart';
 
 /// Describes the entire tree in document order, including actionless entries.
 /// Coordinates use SDK units; WebViewer 3.0.0 reports the target position but

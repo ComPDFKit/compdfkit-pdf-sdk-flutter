@@ -17,7 +17,6 @@ import 'package:compdfkit_flutter/util/extension/cpdf_color_extension.dart';
 import 'package:compdfkit_flutter/widgets/cpdf_reader_events.dart';
 import 'package:flutter/material.dart';
 
-import 'config/cpdf_bota_config.dart';
 import 'attributes/cpdf_arrow_attr.dart';
 import 'attributes/cpdf_circle_attr.dart';
 import 'attributes/cpdf_editor_text_attr.dart';
@@ -37,8 +36,9 @@ import 'attributes/form/cpdf_pushbutton_attr.dart';
 import 'attributes/form/cpdf_radiobutton_attr.dart';
 import 'attributes/form/cpdf_signature_widget_attr.dart';
 import 'attributes/form/cpdf_textfield_attr.dart';
-import 'cpdf_options.dart';
+import 'config/cpdf_bota_config.dart';
 import 'cpdf_creation_config.dart';
+import 'cpdf_options.dart';
 
 export 'cpdf_creation_config.dart';
 

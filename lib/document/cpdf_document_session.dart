@@ -10,27 +10,27 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import '../annotation/cpdf_annotation.dart';
-import '../annotation/cpdf_annotation_state.dart';
 import '../annotation/cpdf_annotation_registry.dart';
+import '../annotation/cpdf_annotation_state.dart';
 import '../annotation/cpdf_circle_annotation.dart';
-import '../annotation/cpdf_line_annotation.dart';
+import '../annotation/cpdf_freetext_annotation.dart';
 import '../annotation/cpdf_ink_annotation.dart';
-import '../annotation/cpdf_polygon_annotation.dart';
+import '../annotation/cpdf_line_annotation.dart';
 import '../annotation/cpdf_link_annotation.dart';
 import '../annotation/cpdf_markup_annotation.dart';
-import 'action/cpdf_uri_action.dart';
-import 'action/cpdf_goto_action.dart';
-import '../annotation/cpdf_freetext_annotation.dart';
 import '../annotation/cpdf_note_annotation.dart';
+import '../annotation/cpdf_polygon_annotation.dart';
 import '../annotation/cpdf_square_annotation.dart';
-import '../annotation/form/cpdf_widget.dart';
 import '../annotation/form/cpdf_checkbox_widget.dart';
-import '../annotation/form/cpdf_radiobutton_widget.dart';
-import '../annotation/form/cpdf_text_widget.dart';
 import '../annotation/form/cpdf_combobox_widget.dart';
 import '../annotation/form/cpdf_listbox_widget.dart';
+import '../annotation/form/cpdf_radiobutton_widget.dart';
+import '../annotation/form/cpdf_text_widget.dart';
+import '../annotation/form/cpdf_widget.dart';
 import '../platform/cpdf_reader_platform.dart';
 import '../util/extension/cpdf_color_extension.dart';
+import 'action/cpdf_goto_action.dart';
+import 'action/cpdf_uri_action.dart';
 import 'cpdf_outline.dart';
 
 /// Individually queryable document operations introduced in 3.2.1.

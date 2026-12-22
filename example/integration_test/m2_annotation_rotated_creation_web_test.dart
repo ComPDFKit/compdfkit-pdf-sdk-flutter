@@ -9,9 +9,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 
-import 'package:compdfkit_flutter/compdfkit_web.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_ink_annotation.dart';
 import 'package:compdfkit_flutter/annotation/cpdf_polygon_annotation.dart';
+import 'package:compdfkit_flutter/compdfkit_web.dart';
 import 'package:compdfkit_flutter/document/action/cpdf_goto_action.dart';
 import 'package:compdfkit_flutter_example/examples/web/shared/web_example_environment.dart';
 import 'package:flutter/material.dart';

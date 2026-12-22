@@ -14,10 +14,10 @@ import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
 import 'package:compdfkit_flutter_example/widgets/app_toolbar.dart';
 import 'package:flutter/material.dart';
 
+import '../../constants/asset_paths.dart';
 import '../../features/annotations/tools/annotation_toolbar.dart';
 import '../../utils/preferences_service.dart';
 import '../shared/example_document_loader.dart';
-import '../../constants/asset_paths.dart';
 
 /// API Annotation Mode Example
 ///

@@ -7,18 +7,17 @@
 
 import 'dart:convert';
 
-import 'package:compdfkit_flutter/document/cpdf_bookmark.dart';
 import 'package:compdfkit_flutter/configuration/cpdf_configuration.dart';
+import 'package:compdfkit_flutter/document/cpdf_bookmark.dart';
 import 'package:compdfkit_flutter/widgets/cpdf_reader_widget_controller.dart';
 import 'package:flutter/material.dart';
 
+import '../../constants/asset_paths.dart';
 import '../../features/bookmarks/bookmark_list_page.dart';
 import '../../utils/file_util.dart';
 import '../../utils/preferences_service.dart';
 import '../../widgets/example_base.dart';
 import '../shared/example_document_loader.dart';
-
-import '../../constants/asset_paths.dart';
 
 /// Bookmark Operations Example
 ///

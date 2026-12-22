@@ -5,7 +5,6 @@ buildscript {
     repositories {
         google()
         mavenCentral()
-        maven { url 'https://central.sonatype.com/repository/maven-snapshots/' }
     }
 
     dependencies {
@@ -17,9 +16,12 @@ rootProject.allprojects {
     repositories {
         google()
         mavenCentral()
-        maven { url 'https://central.sonatype.com/repository/maven-snapshots/' }
-        mavenLocal()
-
+        maven {
+            url 'https://maven.compdf.com/repository/maven-releases/'
+            content {
+                includeGroup 'com.compdf'
+            }
+        }
     }
 }
 
@@ -62,7 +64,7 @@ android {
         compileOnly fileTree(include: ['*.jar','*.aar'], dir: 'libs')
 
         // dependencies compdfkit pdf sdk
-        api 'com.compdf:compdfkit-tools:3.3.0'
+        api 'com.compdf:compdfkit-tools:3.4.0'
 
         testImplementation 'junit:junit:4.13.2'
         testImplementation 'org.mockito:mockito-core:5.0.0'
